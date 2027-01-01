@@ -589,6 +589,63 @@
       .stat-box strong { font-size: 17px; }
       .modal { padding: 14px; }
     }
+
+    /* Custom Confirm Modal */
+    @keyframes bfConfFade { to { opacity: 1; } }
+    @keyframes bfConfPop { to { transform: scale(1); } }
+    .bf-confirm-overlay {
+      position: fixed; inset: 0;
+      background: rgba(2, 20, 14, 0.62);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 120;
+      opacity: 0;
+      animation: bfConfFade 0.18s ease forwards;
+    }
+    .bf-confirm-card {
+      width: 100%; max-width: 400px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 20px 20px;
+      text-align: center;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.32);
+      transform: scale(0.94);
+      animation: bfConfPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .bf-confirm-icon {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 25px;
+    }
+    .bf-confirm-icon.danger {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border: 1px solid rgba(230, 36, 41, 0.26);
+    }
+    .bf-confirm-icon.info {
+      background: var(--success-bg);
+      color: var(--success-fg);
+      border: 1px solid rgba(3, 112, 83, 0.26);
+    }
+    .bf-confirm-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; line-height: 1.35; }
+    .bf-confirm-msg { font-size: 13.5px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+    .bf-confirm-actions { display: flex; gap: 10px; justify-content: center; }
+    .bf-confirm-btn {
+      flex: 1; padding: 10px 16px;
+      border-radius: 999px;
+      font-family: inherit; font-size: 14px; font-weight: 700;
+      cursor: pointer; border: 1px solid transparent;
+      transition: transform 0.14s ease, filter 0.14s ease, background 0.14s ease;
+    }
+    .bf-confirm-btn:hover { filter: brightness(0.96); }
+    .bf-confirm-btn:active { transform: scale(0.97); }
+    .bf-confirm-cancel { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .bf-confirm-ok.danger { background: var(--accent); color: #fff; }
+    .bf-confirm-ok.info { background: var(--primary); color: #fff; }
   </style>
 </head>
 <body>
@@ -667,6 +724,19 @@
         <button class="btn btn-outline btn-sm" type="button" id="modalCloseBtn">✕</button>
       </div>
       <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- CUSTOM CONFIRM MODAL -->
+  <div id="bfConfirmOverlay" class="bf-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bfConfirmTitle">
+    <div class="bf-confirm-card">
+      <div id="bfConfirmIcon" class="bf-confirm-icon danger">🗑️</div>
+      <h3 id="bfConfirmTitle" class="bf-confirm-title">নিশ্চিত করুন</h3>
+      <p id="bfConfirmMsg" class="bf-confirm-msg"></p>
+      <div class="bf-confirm-actions">
+        <button type="button" id="bfConfirmCancel" class="bf-confirm-btn bf-confirm-cancel">বাতিল</button>
+        <button type="button" id="bfConfirmOk" class="bf-confirm-btn bf-confirm-ok danger">হ্যাঁ, মুছুন</button>
+      </div>
     </div>
   </div>
 
@@ -889,6 +959,60 @@
       $("modalBody").innerHTML = "";
     }
     $("modalCloseBtn").addEventListener("click", closeModal);
+
+    /* Custom Async Confirm Dialog */
+    let _activeConfirmCleanup = null;
+    function bfConfirm(opts) {
+      const cfg = typeof opts === "string" ? { message: opts } : (opts || {});
+      const isDanger = Boolean(cfg.danger);
+      const title = cfg.title || (isDanger ? "মুছে ফেলার নিশ্চিতকরণ" : "নিশ্চিত করুন");
+      const message = cfg.message || "";
+      const confirmText = cfg.confirmText || (isDanger ? "হ্যাঁ, মুছুন" : "নিশ্চিত করুন");
+      const cancelText = cfg.cancelText || "বাতিল";
+
+      if (typeof _activeConfirmCleanup === "function") _activeConfirmCleanup(false);
+
+      const overlay = $("bfConfirmOverlay");
+      const iconEl = $("bfConfirmIcon");
+      const titleEl = $("bfConfirmTitle");
+      const msgEl = $("bfConfirmMsg");
+      const cancelBtn = $("bfConfirmCancel");
+      const okBtn = $("bfConfirmOk");
+
+      iconEl.className = "bf-confirm-icon " + (isDanger ? "danger" : "info");
+      iconEl.textContent = isDanger ? "🗑️" : "✅";
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      cancelBtn.textContent = cancelText;
+      okBtn.textContent = confirmText;
+      okBtn.className = "bf-confirm-btn bf-confirm-ok " + (isDanger ? "danger" : "info");
+
+      overlay.classList.remove("hidden");
+      cancelBtn.focus();
+
+      return new Promise((resolve) => {
+        function finish(result) {
+          overlay.classList.add("hidden");
+          okBtn.removeEventListener("click", onOk);
+          cancelBtn.removeEventListener("click", onCancel);
+          document.removeEventListener("keydown", onKey);
+          _activeConfirmCleanup = null;
+          resolve(result);
+        }
+        function onOk() { finish(true); }
+        function onCancel() { finish(false); }
+        function onKey(e) {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            finish(false);
+          }
+        }
+        _activeConfirmCleanup = finish;
+        okBtn.addEventListener("click", onOk);
+        cancelBtn.addEventListener("click", onCancel);
+        document.addEventListener("keydown", onKey);
+      });
+    }
 
     /* Passwordless-UserID Auth Flow */
     $("step1Form").addEventListener("submit", async (e) => {
@@ -1439,7 +1563,12 @@
     };
     window.editMemberModal = (id) => openMemberModal(state.cache.members.find(m => m.memberId === id));
     window.deleteMember = async (id) => {
-      if (!confirm(id + " সদস্যকে মুছে ফেলতে চান?")) return;
+      if (!(await bfConfirm({
+        title: "সদস্য মুছে ফেলার নিশ্চিতকরণ",
+        message: id + " সদস্যকে স্থায়ীভাবে মুছে ফেলতে চান?",
+        confirmText: "হ্যাঁ, মুছুন",
+        danger: true
+      }))) return;
       try {
         await apiPost({ action: "delete_member", memberId: id });
         showToast("সদস্য মুছে ফেলা হয়েছে");
@@ -1835,7 +1964,12 @@
       });
     };
     window.deleteTx = async (publicNo) => {
-      if (!confirm(publicNo + " লেনদেনটি মুছে ফেলতে চান?")) return;
+      if (!(await bfConfirm({
+        title: "লেনদেন মুছে ফেলার নিশ্চিতকরণ",
+        message: publicNo + " লেনদেনটি স্থায়ীভাবে মুছে ফেলতে চান?",
+        confirmText: "হ্যাঁ, মুছুন",
+        danger: true
+      }))) return;
       try {
         await apiPost({ action: "delete_transaction", publicNo });
         showToast("লেনদেন মুছে ফেলা হয়েছে");
@@ -1986,7 +2120,12 @@
       });
     };
     window.deleteDonor = async (donorId) => {
-      if (!confirm(donorId + " দাতাকে মুছে ফেলতে চান?")) return;
+      if (!(await bfConfirm({
+        title: "দাতা মুছে ফেলার নিশ্চিতকরণ",
+        message: donorId + " দাতাকে স্থায়ীভাবে মুছে ফেলতে চান?",
+        confirmText: "হ্যাঁ, মুছুন",
+        danger: true
+      }))) return;
       try {
         await apiPost({ action: "manage_donors", subAction: "delete", donorId });
         showToast("দাতা মুছে ফেলা হয়েছে");
@@ -2349,7 +2488,12 @@
         if (canDelete) {
           grid.querySelectorAll(".delete-proj-btn").forEach(btn => {
             btn.addEventListener("click", async () => {
-              if (!confirm("এই প্রজেক্টটি স্থায়ীভাবে মুছে ফেলতে চান?")) return;
+              if (!(await bfConfirm({
+                title: "প্রজেক্ট মুছে ফেলার নিশ্চিতকরণ",
+                message: "এই প্রজেক্টটি স্থায়ীভাবে মুছে ফেলতে চান?",
+                confirmText: "হ্যাঁ, মুছুন",
+                danger: true
+              }))) return;
               try {
                 const res = await apiPost({ action: "delete_project", projectId: btn.dataset.pid });
                 showToast(res.message || "প্রজেক্ট মুছে ফেলা হয়েছে");
@@ -2749,7 +2893,12 @@
     };
 
     window.deleteUser = async (uid) => {
-      if (!confirm(uid + " ইউজারকে মুছে ফেলতে চান?")) return;
+      if (!(await bfConfirm({
+        title: "ইউজার মুছে ফেলার নিশ্চিতকরণ",
+        message: uid + " ইউজারকে স্থায়ীভাবে মুছে ফেলতে চান?",
+        confirmText: "হ্যাঁ, মুছুন",
+        danger: true
+      }))) return;
       try {
         await apiPost({ action: "manage_users", subAction: "delete", targetUserId: uid });
         showToast("ইউজার মুছে ফেলা হয়েছে");
