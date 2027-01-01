@@ -328,7 +328,7 @@
       margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
     }
 
-    /* Toast */
+    /* Toast & Global Loader */
     .toast {
       position: fixed;
       bottom: 20px; right: 20px; left: auto;
@@ -340,9 +340,49 @@
       font-weight: 600;
       z-index: 80;
       box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      animation: fadeSlideUp 0.2s ease;
     }
     .toast.ok { background: var(--primary-dark); border-left: 4px solid #4fd1a5; }
     .toast.err { background: #8f1418; border-left: 4px solid #ff9a9d; }
+
+    .loader-overlay {
+      position: fixed; inset: 0;
+      background: rgba(2, 75, 55, 0.22);
+      backdrop-filter: blur(2px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; z-index: 90;
+      transition: opacity 0.2s ease;
+    }
+    .spinner {
+      width: 42px; height: 42px;
+      border: 4px solid rgba(255,255,255,0.35);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      background: var(--surface);
+      padding: 4px;
+      box-shadow: var(--shadow);
+    }
+    .loader-pill {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+    .dup-row {
+      background: var(--warn-bg) !important;
+      border-left: 4px solid #e69500;
+    }
+    .fade-in { animation: fadeSlideUp 0.22s ease; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
 
     @media (max-width: 600px) {
       .brand h1 { font-size: 14px; }
@@ -418,6 +458,10 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="globalLoader" class="loader-overlay hidden">
+    <div class="spinner"></div>
+    <span class="loader-pill">লোড হচ্ছে...</span>
+  </div>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzt4jHaEnTm_QjSvJ1hM0yi6VwApQpB1qFLVDO1PaPKRqg-JxtInSy1tkClgsGmtsVh/exec";
@@ -433,6 +477,8 @@
       session: null,
       activeTab: "dashboard",
       distSubTab: "drafts",
+      tabLoadSeq: 0,
+      loadingCount: 0,
       step1Pending: null,
       meta: {
         categories: DEFAULT_CATEGORIES,
@@ -474,22 +520,51 @@
       ).join("");
     }
 
-    function categoryOptionsHtml(selectedCat) {
-      const cats = (state.meta.lists && state.meta.lists.transactionCategories && state.meta.lists.transactionCategories.length)
-        ? state.meta.lists.transactionCategories
-        : ((state.meta.categories && state.meta.categories.length) ? state.meta.categories : DEFAULT_CATEGORIES);
-      return cats.map(c =>
-        `<option value="${esc(c)}" ${c === selectedCat ? "selected" : ""}>${esc(c)}</option>`
-      ).join("");
+    function categoryOptionsHtml(selectedCat, includeManual) {
+      const rawCats = (state.meta.lists && state.meta.lists.transactionCategories && state.meta.lists.transactionCategories.length)
+        ? state.meta.lists.transactionCategories.slice()
+        : ((state.meta.categories && state.meta.categories.length) ? state.meta.categories.slice() : DEFAULT_CATEGORIES.slice());
+      // Member Contribution সবসময় প্রথম/ডিফল্ট অপশন হিসেবে থাকবে
+      const ordered = ["Member Contribution"].concat(rawCats.filter(c => c !== "Member Contribution"));
+      if (includeManual && !ordered.some(c => c === "Others" || c === "অন্যান্য")) ordered.push("অন্যান্য");
+      const sel = selectedCat || "Member Contribution";
+      const inList = ordered.includes(sel);
+      return ordered.map(c =>
+        `<option value="${esc(c)}" ${c === sel ? "selected" : ""}>${esc(c)}</option>`
+      ).join("") + (includeManual && !inList ? `<option value="অন্যান্য" selected>অন্যান্য (কাস্টম)</option>` : "");
     }
 
     function listOptionsHtml(arr, selectedVal, includeManual) {
-      const opts = (arr || []).map(v =>
+      const list = (arr || []).slice();
+      if (includeManual && !list.some(v => v === "Others" || v === "অন্যান্য")) list.push("অন্যান্য");
+      const hasSel = !selectedVal || list.includes(selectedVal);
+      return list.map(v =>
         `<option value="${esc(v)}" ${v === selectedVal ? "selected" : ""}>${esc(v)}</option>`
-      ).join("");
-      const hasSel = !selectedVal || (arr || []).includes(selectedVal);
-      const manOpt = includeManual ? `<option value="__manual__" ${!hasSel ? "selected" : ""}>অন্যান্য (ম্যানুয়াল লিখুন)</option>` : "";
-      return opts + manOpt;
+      ).join("") + (includeManual && !hasSel ? `<option value="__manual__" selected>অন্যান্য (ম্যানুয়াল)</option>` : "");
+    }
+
+    function normalizeFamilyText(str) {
+      return String(str || "")
+        .replace(/^(পিতা[:ঃ]?|স্বামী[:ঃ]?|মাতা[:ঃ]?|ছেলে[:ঃ]?|মেয়ে[:ঃ]?|মেয়ে[:ঃ]?)\s*/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function findSameFamilyIndices(rows) {
+      const nameCounts = {};
+      const guardCounts = {};
+      rows.forEach(r => {
+        const n = normalizeFamilyText(r.name);
+        const g = normalizeFamilyText(r.fatherName);
+        if (n && n.length > 1) nameCounts[n] = (nameCounts[n] || 0) + 1;
+        if (g && g.length > 1 && g !== "-") guardCounts[g] = (guardCounts[g] || 0) + 1;
+      });
+      return rows.map(r => {
+        const n = normalizeFamilyText(r.name);
+        const g = normalizeFamilyText(r.fatherName);
+        return (n && nameCounts[n] > 1) || (g && guardCounts[g] > 1);
+      });
     }
 
     /* Theme */
@@ -523,31 +598,50 @@
       if (msg) showToast(msg, true);
     }
 
+    function beginLoading() {
+      state.loadingCount++;
+      $("globalLoader").classList.remove("hidden");
+    }
+    function endLoading() {
+      state.loadingCount = Math.max(0, state.loadingCount - 1);
+      if (state.loadingCount === 0) $("globalLoader").classList.add("hidden");
+    }
+
     async function apiGet(report, params) {
-      const qs = new URLSearchParams(Object.assign({ report, nocache: "1" }, params || {}));
-      const res = await fetch(API_URL + "?" + qs.toString());
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "ডেটা লোড ব্যর্থ হয়েছে");
-      return data;
+      beginLoading();
+      try {
+        const qs = new URLSearchParams(Object.assign({ report, nocache: "1" }, params || {}));
+        const res = await fetch(API_URL + "?" + qs.toString());
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "ডেটা লোড ব্যর্থ হয়েছে");
+        return data;
+      } finally {
+        endLoading();
+      }
     }
 
     async function apiPost(payload) {
-      const body = Object.assign({}, payload);
-      if (state.session && state.session.sessionToken && !body.sessionToken) {
-        body.sessionToken = state.session.sessionToken;
+      beginLoading();
+      try {
+        const body = Object.assign({}, payload);
+        if (state.session && state.session.sessionToken && !body.sessionToken) {
+          body.sessionToken = state.session.sessionToken;
+        }
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.authRequired) {
+          forceLogout(data.error || "সেশন মেয়াদোত্তীর্ণ বা অনুমোদিত নয়।");
+          throw new Error(data.error || "সেশন মেয়াদোত্তীর্ণ");
+        }
+        if (!data.success) throw new Error(data.error || "অপারেশন ব্যর্থ হয়েছে");
+        return data;
+      } finally {
+        endLoading();
       }
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (data.authRequired) {
-        forceLogout(data.error || "সেশন মেয়াদোত্তীর্ণ বা অনুমোদিত নয়।");
-        throw new Error(data.error || "সেশন মেয়াদোত্তীর্ণ");
-      }
-      if (!data.success) throw new Error(data.error || "অপারেশন ব্যর্থ হয়েছে");
-      return data;
     }
 
     async function refreshMeta() {
@@ -697,21 +791,35 @@
     }
 
     async function loadTab(tab) {
+      const seq = ++state.tabLoadSeq;
       const container = $("tabContent");
-      container.innerHTML = `<div class="card">লোড হচ্ছে...</div>`;
+      container.innerHTML = `<div class="card fade-in" style="text-align:center; padding:32px; color:var(--text-muted);">তথ্য লোড হচ্ছে...</div>`;
       try {
-        if (tab === "dashboard") await renderDashboard(container);
-        else if (tab === "members") await renderMembers(container);
-        else if (tab === "transactions") await renderTransactions(container);
-        else if (tab === "committee") await renderCommittee(container);
-        else if (tab === "donors") await renderDonors(container);
-        else if (tab === "distributions") await renderDistributionsHub(container);
-        else if (tab === "settings") await renderSettings(container);
-        else if (tab === "users") await renderUsers(container);
-        else if (tab === "audit") await renderAudit(container);
-        else if (tab === "profile") renderProfile(container);
+        const temp = document.createElement("div");
+        if (tab === "dashboard") await renderDashboard(temp);
+        else if (tab === "members") await renderMembers(temp);
+        else if (tab === "transactions") await renderTransactions(temp);
+        else if (tab === "committee") await renderCommittee(temp);
+        else if (tab === "donors") await renderDonors(temp);
+        else if (tab === "distributions") await renderDistributionsHub(temp);
+        else if (tab === "settings") await renderSettings(temp);
+        else if (tab === "users") await renderUsers(temp);
+        else if (tab === "audit") await renderAudit(temp);
+        else if (tab === "profile") renderProfile(temp);
+
+        if (seq !== state.tabLoadSeq) return;
+        container.innerHTML = "";
+        while (temp.firstChild) container.appendChild(temp.firstChild);
+        container.classList.remove("fade-in");
+        void container.offsetWidth;
+        container.classList.add("fade-in");
       } catch (err) {
-        container.innerHTML = `<div class="card" style="color:var(--accent)">ত্রুটি: ${esc(err.message)}</div>`;
+        if (seq !== state.tabLoadSeq) return;
+        container.innerHTML = `
+          <div class="card fade-in" style="text-align:center; padding:26px;">
+            <p style="color:var(--accent); font-weight:600; margin-bottom:12px;">⚠️ ত্রুটি: ${esc(err.message)}</p>
+            <button class="btn btn-primary btn-sm" type="button" onclick="loadTab('${esc(tab)}')">🔄 পুনরায় চেষ্টা করুন</button>
+          </div>`;
       }
     }
 
@@ -740,51 +848,82 @@
         </div>`;
     }
 
-    /* 2. Members (Auto ID + Full Fields) */
+    /* 2. Members (Auto ID + 5-Month Cancel Rule + Filters & Dynamic Serial) */
     async function renderMembers(el) {
       const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
-      const data = await apiGet("members");
+      const data = await apiPost({ action: "get_admin_members" });
       state.cache.members = data.list || [];
 
       el.innerHTML = `
         <div class="card">
           <div class="card-head">
-            <h3>সদস্য তালিকা (${data.total})</h3>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <input id="memberSearch" type="search" placeholder="আইডি বা নাম খুঁজুন..." style="width:200px;" />
-              ${canEdit ? `<button class="btn btn-primary btn-sm" id="addMemberBtn">+ নতুন সদস্য</button>` : ""}
-            </div>
+            <h3>সদস্য তালিকা (<span id="memFilteredCount">${data.total}</span> / মোট ${data.total} জন)</h3>
+            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addMemberBtn">+ নতুন সদস্য</button>` : ""}
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <input id="memberSearch" type="search" placeholder="আইডি, নাম বা পিতার নাম খুঁজুন..." />
+            <select id="memberStatusF">
+              <option value="">সকল স্ট্যাটাস</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+              <option value="Cancelled">Cancelled (স্থায়ীভাবে বন্ধ)</option>
+            </select>
+            <select id="memberTypeF">
+              <option value="">সকল সদস্যের ধরন</option>
+              <option value="Permanent">Permanent (স্থায়ী)</option>
+              <option value="Primary">Primary (প্রাথমিক)</option>
+            </select>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>যোগদান</th><th>বকেয়া</th><th>স্ট্যাটাস</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
+              <thead><tr><th>ক্রমিক</th><th>আইডি</th><th>নাম</th><th>ধরন</th><th>যোগদান</th><th>বকেয়া</th><th>স্ট্যাটাস</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
               <tbody id="membersTbody"></tbody>
             </table>
           </div>
         </div>`;
 
-      function draw(list) {
-        $("membersTbody").innerHTML = list.map(m => `
-          <tr>
-            <td><strong>${esc(m.memberId)}</strong></td>
-            <td>${esc(m.name)}<br><small style="color:var(--text-muted)">${esc(m.fatherName)}</small></td>
-            <td><span class="badge ${m.memberType === "Primary" ? "badge-warn" : "badge-green"}">${m.memberType === "Primary" ? "প্রাথমিক (Primary)" : "স্থায়ী (Permanent)"}</span></td>
-            <td>${esc(m.joinDate)}</td>
-            <td>${m.unpaidStreak} মাস</td>
-            <td><span class="badge ${m.status.toLowerCase() === "active" ? "badge-green" : "badge-red"}">${esc(m.status)}</span></td>
-            ${canEdit ? `<td>
-              <button class="btn btn-outline btn-sm" onclick="editMemberModal('${esc(m.memberId)}')">এডিট</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteMember('${esc(m.memberId)}')">মুছুন</button>
-            </td>` : ""}
-          </tr>`).join("");
-      }
-      draw(state.cache.members);
+      const tbody = el.querySelector("#membersTbody");
+      const countEl = el.querySelector("#memFilteredCount");
+      const searchEl = el.querySelector("#memberSearch");
+      const statusEl = el.querySelector("#memberStatusF");
+      const typeEl = el.querySelector("#memberTypeF");
 
-      $("memberSearch").addEventListener("input", (e) => {
-        const q = e.target.value.toLowerCase();
-        draw(state.cache.members.filter(m => (m.memberId + " " + m.name).toLowerCase().includes(q)));
-      });
-      if (canEdit) $("addMemberBtn").addEventListener("click", () => openMemberModal(null));
+      function draw() {
+        const q = (searchEl.value || "").toLowerCase();
+        const stF = statusEl.value;
+        const tyF = typeEl.value;
+
+        const filtered = state.cache.members.filter(m => {
+          if (stF && m.status !== stF) return false;
+          if (tyF && m.memberType !== tyF) return false;
+          if (q && !(m.memberId + " " + m.name + " " + m.fatherName).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        countEl.textContent = filtered.length;
+        tbody.innerHTML = filtered.map((m, idx) => {
+          const stLower = (m.status || "").toLowerCase();
+          const stBadge = stLower === "active" ? "badge-green" : (stLower === "cancelled" ? "badge-red" : "badge-warn");
+          return `
+            <tr>
+              <td><strong>${idx + 1}</strong></td>
+              <td><strong>${esc(m.memberId)}</strong></td>
+              <td>${esc(m.name)}<br><small style="color:var(--text-muted)">${esc(m.fatherName)}</small></td>
+              <td><span class="badge ${m.memberType === "Primary" ? "badge-warn" : "badge-green"}">${m.memberType === "Primary" ? "প্রাথমিক (Primary)" : "স্থায়ী (Permanent)"}</span></td>
+              <td>${esc(m.joinDate)}</td>
+              <td>${m.unpaidStreak} মাস</td>
+              <td><span class="badge ${stBadge}">${esc(m.status)}</span></td>
+              ${canEdit ? `<td>
+                <button class="btn btn-outline btn-sm" onclick="editMemberModal('${esc(m.memberId)}')">এডিট</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteMember('${esc(m.memberId)}')">মুছুন</button>
+              </td>` : ""}
+            </tr>`;
+        }).join("");
+      }
+      draw();
+
+      [searchEl, statusEl, typeEl].forEach(inp => inp.addEventListener("input", draw));
+      if (canEdit) el.querySelector("#addMemberBtn").addEventListener("click", () => openMemberModal(null));
     }
 
     window.openMemberModal = function(existing) {
@@ -792,11 +931,7 @@
       openModal(isEdit ? "সদস্য আপডেট (" + existing.memberId + ")" : "নতুন সদস্য যোগ", `
         <form id="memberForm">
           <div class="grid-2">
-            <div class="form-group">
-              <label>সদস্য আইডি</label>
-              <input name="memberId" value="${isEdit ? esc(existing.memberId) : "AUTO"}" readonly />
-              ${!isEdit ? `<small style="color:var(--text-muted)">সার্ভার থেকে স্বয়ংক্রিয়ভাবে তৈরি হবে (যেমন: BF-031)</small>` : ""}
-            </div>
+            ${isEdit ? `<div class="form-group"><label>সদস্য আইডি</label><input name="memberId" value="${esc(existing.memberId)}" readonly /></div>` : `<input type="hidden" name="memberId" value="AUTO" />`}
             <div class="form-group"><label>সদস্যের ধরন</label>
               <select name="memberType">
                 <option value="Permanent" ${(existing?.memberType || "") === "Permanent" ? "selected" : ""}>স্থায়ী সদস্য (Permanent)</option>
@@ -805,15 +940,16 @@
             </div>
             <div class="form-group"><label>নাম *</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
             <div class="form-group"><label>পিতার নাম *</label><input name="fatherName" value="${esc(existing?.fatherName || "")}" required /></div>
-            <div class="form-group"><label>মোবাইল (Private)</label><input name="mobile" placeholder="01XXXXXXXXX" /></div>
-            <div class="form-group"><label>পেশা (Private)</label><input name="occupation" /></div>
-            <div class="form-group"><label>ঠিকানা / লোকেশন (Private)</label><input name="address" /></div>
+            <div class="form-group"><label>মোবাইল (Private)</label><input name="mobile" value="${esc(existing?.mobile || "")}" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>পেশা (Private)</label><input name="occupation" value="${esc(existing?.occupation || "")}" /></div>
+            <div class="form-group"><label>ঠিকানা / লোকেশন (Private)</label><input name="address" value="${esc(existing?.address || "")}" /></div>
             <div class="form-group"><label>যোগদানের তারিখ</label><input name="joinDate" type="date" value="${esc(existing?.joinDate || new Date().toISOString().slice(0, 10))}" /></div>
-            <div class="form-group"><label>মাসিক চাঁদা (৳)</label><input name="monthlyFee" type="number" value="100" required /></div>
+            <div class="form-group"><label>মাসিক চাঁদা (৳)</label><input name="monthlyFee" type="number" value="${esc(existing?.monthlyFee || 100)}" required /></div>
             <div class="form-group"><label>স্ট্যাটাস</label>
               <select name="status">
                 <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
                 <option value="Inactive" ${existing?.status === "Inactive" ? "selected" : ""}>Inactive</option>
+                ${isEdit ? `<option value="Cancelled" ${existing?.status === "Cancelled" ? "selected" : ""}>Cancelled (স্থায়ীভাবে বন্ধ)</option>` : ""}
               </select>
             </div>
           </div>
@@ -824,7 +960,6 @@
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
           if (isEdit) {
-            Object.keys(fd).forEach(k => { if (fd[k] === "") delete fd[k]; });
             await apiPost({ action: "update_member", memberId: existing.memberId, data: fd });
             showToast("সদস্য আপডেট হয়েছে");
           } else {
@@ -848,69 +983,175 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 3. Transactions (Smart Dropdowns + Auto Public No + Required TxID) */
+    /* 3. Transactions (Edit + Filters + PDF + Custom Category/Method + No Public Receipt Input) */
     async function renderTransactions(el) {
       const role = state.session.user.role;
       const isAdmin = role === "Owner" || role === "Admin";
-      const data = await apiGet("transactions", { limit: 30 });
+      const data = isAdmin ? await apiPost({ action: "get_admin_transactions" }) : await apiGet("transactions", { limit: 100 });
+      state.cache.transactions = data.items || [];
+
+      const cats = [...new Set(state.cache.transactions.map(t => t.category).filter(Boolean))];
+      const methods = [...new Set(state.cache.transactions.map(t => t.method).filter(Boolean))];
+
       el.innerHTML = `
         <div class="card">
           <div class="card-head">
-            <h3>সাম্প্রতিক লেনদেন (${data.total})</h3>
-            <button class="btn btn-primary btn-sm" id="addTxBtn">${isAdmin ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>
+            <h3>লেনদেন তালিকা (<span id="txFilteredCount">${state.cache.transactions.length}</span>)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="txPdfBtn">📄 PDF ডাউনলোড</button>
+              <button class="btn btn-primary btn-sm" id="addTxBtn">${isAdmin ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>
+            </div>
           </div>
-          <div class="table-wrap">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <input id="txMonthF" type="month" title="মাস/বছর অনুযায়ী ফিল্টার" />
+            <select id="txTypeF">
+              <option value="">সকল ধরন</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Transfer">Transfer</option>
+            </select>
+            <select id="txCatF"><option value="">সকল খাত (Category)</option>${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>
+            <select id="txMethodF"><option value="">সকল মাধ্যম</option>${methods.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("")}</select>
+          </div>
+          <div class="table-wrap" id="txPrintArea">
             <table>
-              <thead><tr><th>নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th>${isAdmin ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
-              <tbody>
-                ${(data.items || []).map(tx => `
-                  <tr>
-                    <td>${esc(tx.publicNo || "-")}</td>
-                    <td>${esc(tx.date)}</td>
-                    <td><span class="badge ${tx.type === "Income" ? "badge-green" : "badge-red"}">${esc(tx.type)}</span></td>
-                    <td>${esc(tx.category)}</td>
-                    <td><strong>${fmtMoney(tx.amount)}</strong></td>
-                    <td>${esc(tx.method)}</td>
-                    ${isAdmin ? `<td>${tx.publicNo ? `<button class="btn btn-danger btn-sm" onclick="deleteTx('${esc(tx.publicNo)}')">মুছুন</button>` : "-"}</td>` : ""}
-                  </tr>`).join("")}
-              </tbody>
+              <thead><tr><th>নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>TxID</th>${isAdmin ? "<th class='no-print'>অ্যাকশন</th>" : ""}</tr></thead>
+              <tbody id="txTbody"></tbody>
             </table>
           </div>
         </div>`;
-      $("addTxBtn").addEventListener("click", () => openTxModal(isAdmin));
+
+      const tbody = el.querySelector("#txTbody");
+      const countEl = el.querySelector("#txFilteredCount");
+      const monthEl = el.querySelector("#txMonthF");
+      const typeEl = el.querySelector("#txTypeF");
+      const catEl = el.querySelector("#txCatF");
+      const methEl = el.querySelector("#txMethodF");
+
+      let currentFiltered = state.cache.transactions;
+
+      function drawTx() {
+        const mo = monthEl.value;
+        const ty = typeEl.value;
+        const ca = catEl.value;
+        const me = methEl.value;
+
+        currentFiltered = state.cache.transactions.filter(tx => {
+          if (mo && !(tx.date || "").startsWith(mo) && tx.period !== mo) return false;
+          if (ty && tx.type !== ty) return false;
+          if (ca && tx.category !== ca) return false;
+          if (me && tx.method !== me) return false;
+          return true;
+        });
+
+        countEl.textContent = currentFiltered.length;
+        tbody.innerHTML = currentFiltered.map(tx => `
+          <tr>
+            <td>${esc(tx.publicNo || "-")}</td>
+            <td>${esc(tx.date)}</td>
+            <td><span class="badge ${tx.type === "Income" ? "badge-green" : "badge-red"}">${esc(tx.type)}</span></td>
+            <td>${esc(tx.category)}${tx.memberName ? `<br><small style="color:var(--text-muted)">${esc(tx.memberName)}</small>` : ""}</td>
+            <td><strong>${fmtMoney(tx.amount)}</strong></td>
+            <td>${esc(tx.method)}</td>
+            <td><small>${esc(tx.transactionId || "-")}</small></td>
+            ${isAdmin ? `<td class="no-print">
+              <button class="btn btn-outline btn-sm" onclick="openTxModal(true, ${tx.rowIndex})">এডিট</button>
+              ${tx.publicNo ? `<button class="btn btn-danger btn-sm" onclick="deleteTx('${esc(tx.publicNo)}')">মুছুন</button>` : ""}
+            </td>` : ""}
+          </tr>`).join("");
+      }
+      drawTx();
+
+      [monthEl, typeEl, catEl, methEl].forEach(inp => inp.addEventListener("input", drawTx));
+      el.querySelector("#addTxBtn").addEventListener("click", () => openTxModal(isAdmin, null));
+      el.querySelector("#txPdfBtn").addEventListener("click", () => {
+        let inc = 0, exp = 0;
+        currentFiltered.forEach(x => { if (x.type === "Income") inc += x.amount; else if (x.type === "Expense") exp += x.amount; });
+        const rowsHtml = currentFiltered.map((tx, i) => `
+          <tr>
+            <td>${i + 1}</td><td>${esc(tx.publicNo || "-")}</td><td>${esc(tx.date)}</td>
+            <td>${esc(tx.type)}</td><td>${esc(tx.category)}</td>
+            <td>${fmtMoney(tx.amount)}</td><td>${esc(tx.method)}</td><td>${esc(tx.transactionId || "-")}</td>
+          </tr>`).join("");
+        const w = window.open("", "_blank");
+        w.document.write(`<html><head><title>লেনদেন রিপোর্ট — বাঁশহাটা ফাউন্ডেশন</title>
+          <style>@page{size:A4;margin:14mm;}body{font-family:sans-serif;color:#111;}h2{color:#024B37;margin-bottom:4px;}p{margin-bottom:12px;font-size:13px;}
+          table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px;text-align:left;}th{background:#f2f6f4;}</style>
+          </head><body>
+          <h2>বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট</h2>
+          <p>মোট এন্ট্রি: ${currentFiltered.length} | মোট আয়: ${fmtMoney(inc)} | মোট ব্যয়: ${fmtMoney(exp)} | নিট: ${fmtMoney(inc - exp)}</p>
+          <table><thead><tr><th>#</th><th>রসিদ নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>TxID</th></tr></thead>
+          <tbody>${rowsHtml}</tbody></table></body></html>`);
+        w.document.close();
+        w.print();
+      });
     }
 
-    function openTxModal(isAdmin) {
-      openModal(isAdmin ? "নতুন লেনদেন যোগ" : "বেসিক/ড্রাফট লেনদেন এন্ট্রি", `
+    window.openTxModal = function(isAdmin, rowIndex) {
+      const existing = rowIndex ? state.cache.transactions.find(t => t.rowIndex === rowIndex) : null;
+      const isEdit = !!existing;
+      const defCat = existing ? existing.category : "Member Contribution";
+      const defMeth = existing ? existing.method : "Cash";
+      const methList = (state.meta.lists.methods || []).slice();
+      if (!methList.some(m => m === "Others" || m === "অন্যান্য")) methList.push("Others");
+
+      openModal(isEdit ? "লেনদেন আপডেট (" + (existing.publicNo || ("#" + existing.rowIndex)) + ")" : (isAdmin ? "নতুন লেনদেন যোগ" : "বেসিক/ড্রাফট লেনদেন এন্ট্রি"), `
         <form id="txForm">
           <div class="grid-2">
-            <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${esc(existing?.date || new Date().toISOString().slice(0, 10))}" required /></div>
             <div class="form-group"><label>ধরন *</label>
-              <select name="type" required><option value="Income">Income</option><option value="Expense">Expense</option><option value="Transfer">Transfer</option></select>
+              <select name="type" required>
+                <option value="Income" ${existing?.type === "Income" ? "selected" : ""}>Income</option>
+                <option value="Expense" ${existing?.type === "Expense" ? "selected" : ""}>Expense</option>
+                <option value="Transfer" ${existing?.type === "Transfer" ? "selected" : ""}>Transfer</option>
+              </select>
             </div>
             <div class="form-group"><label>খাত / ক্যাটাগরি *</label>
-              <select name="category" required>${categoryOptionsHtml("Member Contribution")}</select>
+              <select name="categorySel" id="txCatSel" required>${categoryOptionsHtml(defCat, true)}</select>
+              <input name="categoryMan" id="txCatMan" class="hidden" placeholder="কাস্টম খাতের নাম লিখুন" style="margin-top:6px;" />
             </div>
-            <div class="form-group"><label>পরিমাণ (৳) *</label><input name="amount" type="number" min="1" required /></div>
+            <div class="form-group"><label>পরিমাণ (৳) *</label><input name="amount" type="number" min="1" value="${esc(existing?.amount || "")}" required /></div>
             <div class="form-group"><label>মাধ্যম *</label>
-              <select name="method" required>${listOptionsHtml(state.meta.lists.methods, "Cash", false)}</select>
+              <select name="methodSel" id="txMethSel" required>${listOptionsHtml(methList, defMeth, true)}</select>
+              <input name="methodMan" id="txMethMan" class="hidden" placeholder="কাস্টম মাধ্যম লিখুন" style="margin-top:6px;" />
             </div>
             <div class="form-group"><label>সদস্য (যদি থাকে)</label>
-              <select name="memberId" id="txMemberSelect">${memberOptionsHtml("", true)}</select>
+              <select name="memberId" id="txMemberSelect">${memberOptionsHtml(existing?.memberId || "", true)}</select>
             </div>
-            <div class="form-group"><label>ট্রানজেকশন আইডি (Transaction ID) *</label><input name="transactionId" placeholder="যেমন: TRX89234 / CASH-01" required /></div>
-            ${isAdmin ? `<div class="form-group"><label>পাবলিক রসিদ নং</label><input name="publicNo" value="AUTO" readonly /></div>` : ""}
           </div>
-          <div class="form-group"><label>নোট</label><input name="note" /></div>
-          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+          <div class="form-group"><label>ট্রানজেকশন আইডি (Transaction ID) *</label><input name="transactionId" value="${esc(existing?.transactionId || "")}" placeholder="যেমন: TRX89234 / CASH-01" required /></div>
+          <div class="form-group"><label>নোট</label><input name="note" value="${esc(existing?.note || "")}" /></div>
+          <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "সংরক্ষণ করুন"}</button>
         </form>`);
+
+      const syncCustom = (selId, manId, initVal) => {
+        const sel = $(selId), man = $(manId);
+        const toggle = () => {
+          const isCust = sel.value === "অন্যান্য" || sel.value === "Others" || sel.value === "__manual__";
+          man.classList.toggle("hidden", !isCust);
+          man.required = isCust;
+          if (isCust && initVal && initVal !== "অন্যান্য" && initVal !== "Others") man.value = initVal;
+        };
+        sel.addEventListener("change", toggle);
+        toggle();
+      };
+      syncCustom("txCatSel", "txCatMan", defCat);
+      syncCustom("txMethSel", "txMethMan", defMeth);
+
       $("txForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
+        const isCatCust = fd.categorySel === "অন্যান্য" || fd.categorySel === "Others" || fd.categorySel === "__manual__";
+        const isMethCust = fd.methodSel === "অন্যান্য" || fd.methodSel === "Others" || fd.methodSel === "__manual__";
+        fd.category = isCatCust ? fd.categoryMan.trim() : fd.categorySel;
+        fd.method = isMethCust ? fd.methodMan.trim() : fd.methodSel;
         const mObj = state.meta.members.find(m => m.memberId === fd.memberId);
         if (mObj) fd.memberName = mObj.name;
         try {
-          if (isAdmin) {
+          if (isEdit) {
+            await apiPost({ action: "update_transaction", rowIndex: existing.rowIndex, data: fd });
+            showToast("লেনদেন আপডেট হয়েছে");
+          } else if (isAdmin) {
             const res = await apiPost({ action: "add_transaction", data: fd });
             showToast(res.message || "লেনদেন সংরক্ষিত হয়েছে");
           } else {
@@ -921,7 +1162,7 @@
           loadTab("transactions");
         } catch (err) { showToast(err.message, true); }
       });
-    }
+    };
     window.deleteTx = async (publicNo) => {
       if (!confirm(publicNo + " লেনদেনটি মুছে ফেলতে চান?")) return;
       try {
@@ -1018,7 +1259,7 @@
             </table>
           </div>
         </div>`;
-      $("addDonorBtn").addEventListener("click", () => openDonorModal(null));
+      el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
     }
     window.openDonorModal = (id) => {
       const existing = id ? state.cache.donors.find(d => d.donorId === id) : null;
@@ -1026,7 +1267,7 @@
       openModal(isEdit ? "দাতা আপডেট" : "নতুন দাতা যোগ", `
         <form id="donorForm">
           <div class="grid-2">
-            <div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${isEdit ? esc(existing.donorId) : "AUTO"}" readonly /></div>
+            ${isEdit ? `<div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${esc(existing.donorId)}" readonly /></div>` : `<input type="hidden" name="donorId" value="AUTO" />`}
             <div class="form-group"><label>নাম *</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
             <div class="form-group">
               <label>পিতা / মাতার নাম (ঐচ্ছিক)</label>
@@ -1076,14 +1317,18 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 6. Real Distribution_Draft & Distributions Sync */
+    /* 6. Real Distribution_Draft, Projects & Locked Distributions Sync */
     async function renderDistributionsHub(el) {
-      if (state.distSubTab !== "drafts" && state.distSubTab !== "final") state.distSubTab = "drafts";
+      const canManageProjects = ["Owner", "Admin"].includes(state.session.user.role);
+      if (!canManageProjects && state.distSubTab === "projects") state.distSubTab = "drafts";
+      if (!["drafts", "projects", "final"].includes(state.distSubTab)) state.distSubTab = "drafts";
+
       el.innerHTML = `
         <div class="card">
           <div class="sub-tabs">
-            <button class="sub-tab ${state.distSubTab === "drafts" ? "active" : ""}" data-sub="drafts">১. গ্রহীতা খসড়া ও যাচাই-বাছাই (Drafts)</button>
-            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">২. চূড়ান্ত বিতরণ ও রিপোর্ট (Final)</button>
+            <button class="sub-tab ${state.distSubTab === "drafts" ? "active" : ""}" data-sub="drafts">১. গ্রহীতা খসড়া ও যাচাই-বাছাই</button>
+            ${canManageProjects ? `<button class="sub-tab ${state.distSubTab === "projects" ? "active" : ""}" data-sub="projects">২. প্রজেক্ট (Projects)</button>` : ""}
+            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">${canManageProjects ? "৩." : "২."} চূড়ান্ত বিতরণ (Locked)</button>
           </div>
           <div id="distSubContent">লোড হচ্ছে...</div>
         </div>`;
@@ -1095,17 +1340,25 @@
         });
       });
 
-      const subEl = $("distSubContent");
+      const subEl = el.querySelector("#distSubContent");
       if (state.distSubTab === "drafts") await renderDraftsSub(subEl);
+      else if (state.distSubTab === "projects") await renderProjectsSub(subEl);
       else await renderFinalDistSub(subEl);
     }
 
     async function renderDraftsSub(el) {
       const role = state.session.user.role;
       const canConfirm = (role === "Owner" || role === "Admin");
-      const res = await apiPost({ action: "get_distribution_drafts" });
+      const [res, projRes] = await Promise.all([
+        apiPost({ action: "get_distribution_drafts" }),
+        canConfirm ? apiPost({ action: "manage_projects", subAction: "list" }) : Promise.resolve({ list: [] })
+      ]);
       state.cache.drafts = res.drafts || [];
+      state.cache.projects = projRes.list || [];
       if (!state.cache.selectedDraftRows) state.cache.selectedDraftRows = [];
+
+      const dupFlags = findSameFamilyIndices(state.cache.drafts);
+      state.cache.drafts.forEach((d, i) => d._isDup = dupFlags[i]);
 
       const paras = [...new Set(state.cache.drafts.map(d => d.para).filter(Boolean))].sort();
       const cats = [...new Set(state.cache.drafts.map(d => d.category).filter(Boolean))].sort();
@@ -1114,6 +1367,9 @@
         <div class="card-head">
           <h3>গ্রহীতা খসড়া তালিকা (${state.cache.drafts.length})</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              <input type="checkbox" id="draftDupOnly" /> 🔍 একই পরিবার যাচাই
+            </label>
             <button class="btn btn-primary btn-sm" id="addDraftBtn">+ নতুন গ্রহীতা</button>
             ${canConfirm ? `<button class="btn btn-primary btn-sm" id="confirmSelectedBtn" style="background:var(--primary-dark);">✅ নিশ্চিত করে চূড়ান্ত তালিকায় পাঠান</button>` : ""}
           </div>
@@ -1142,13 +1398,22 @@
           </table>
         </div>`;
 
+      const tbody = el.querySelector("#draftsTbody");
+      const searchEl = el.querySelector("#draftSearch");
+      const stEl = el.querySelector("#draftStatusF");
+      const paEl = el.querySelector("#draftParaF");
+      const caEl = el.querySelector("#draftCatF");
+      const dupEl = el.querySelector("#draftDupOnly");
+
       function drawDrafts() {
-        const q = ($("draftSearch").value || "").toLowerCase();
-        const st = $("draftStatusF").value;
-        const pa = $("draftParaF").value;
-        const ca = $("draftCatF").value;
+        const q = (searchEl.value || "").toLowerCase();
+        const st = stEl.value;
+        const pa = paEl.value;
+        const ca = caEl.value;
+        const dupOnly = dupEl.checked;
 
         const filtered = state.cache.drafts.filter(d => {
+          if (dupOnly && !d._isDup) return false;
           if (st && d.status !== st) return false;
           if (pa && d.para !== pa) return false;
           if (ca && d.category !== ca) return false;
@@ -1156,15 +1421,18 @@
           return true;
         });
 
-        $("draftsTbody").innerHTML = filtered.map(d => {
+        tbody.innerHTML = filtered.map(d => {
           const isConf = d.status === "নিশ্চিত (Confirmed)";
           const badgeCls = isConf ? "badge-green" : (d.status === "অপেক্ষমাণ (Pending)" ? "badge-warn" : "badge-red");
           return `
-            <tr>
-              ${canConfirm ? `<td>${!isConf ? `<input type="checkbox" class="draftCheck" value="${d.rowIndex}" ${state.cache.selectedDraftRows.includes(d.rowIndex) ? "checked" : ""} />` : "✓"}</td>` : ""}
+            <tr class="${d._isDup ? "dup-row" : ""}">
+              ${canConfirm ? `<td>${!isConf ? `<input type="checkbox" class="draftCheck" value="${d.rowIndex}" ${state.cache.selectedDraftRows.includes(d.rowIndex) ? "checked" : ""} />` : "🔒"}</td>` : ""}
               <td><strong>#${d.serial}</strong></td>
               <td><span class="badge ${badgeCls}">${esc(d.status)}</span></td>
-              <td><strong>${esc(d.name)}</strong><br><small style="color:var(--text-muted)">${esc(d.fatherName)}</small></td>
+              <td>
+                <strong>${esc(d.name)}</strong> ${d._isDup ? `<span class="badge badge-warn">⚠️ একই পরিবার</span>` : ""}
+                <br><small style="color:var(--text-muted)">${esc(d.fatherName)}</small>
+              </td>
               <td>${esc(d.para)}</td>
               <td>${esc(d.category)}</td>
               <td>${esc(d.proposedSubject || "-")}</td>
@@ -1173,35 +1441,55 @@
         }).join("");
 
         if (canConfirm) {
-          el.querySelectorAll(".draftCheck").forEach(cb => {
+          tbody.querySelectorAll(".draftCheck").forEach(cb => {
             cb.addEventListener("change", () => {
-              state.cache.selectedDraftRows = Array.from(el.querySelectorAll(".draftCheck:checked")).map(x => parseInt(x.value, 10));
+              state.cache.selectedDraftRows = Array.from(tbody.querySelectorAll(".draftCheck:checked")).map(x => parseInt(x.value, 10));
             });
           });
         }
       }
 
       drawDrafts();
-      ["draftSearch", "draftStatusF", "draftParaF", "draftCatF"].forEach(id => $(id).addEventListener("input", drawDrafts));
-      $("addDraftBtn").addEventListener("click", () => openDraftModal(null));
+      [searchEl, stEl, paEl, caEl, dupEl].forEach(inp => inp.addEventListener("input", drawDrafts));
+      el.querySelector("#addDraftBtn").addEventListener("click", () => openDraftModal(null));
 
       if (canConfirm) {
-        $("confirmSelectedBtn").addEventListener("click", () => {
+        el.querySelector("#confirmSelectedBtn").addEventListener("click", () => {
           const sel = state.cache.selectedDraftRows || [];
           if (!sel.length) return showToast("আগে কমপক্ষে একজন গ্রহীতা সিলেক্ট করুন", true);
+          const activeProjects = (state.cache.projects || []).filter(p => p.status !== "Completed");
+
           openModal("চূড়ান্ত বিতরণ নিশ্চিতকরণ (" + sel.length + " জন)", `
             <form id="confirmDraftForm">
-              <div class="form-group"><label>বিতরণের বিষয় (Subject) *</label><input name="subject" required placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" /></div>
-              <div class="form-group"><label>প্রদান তারিখ *</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
-              <div class="form-group"><label>সহায়তার বিবরণ (Assistance Details) *</label><input name="details" required placeholder="যেমন: ১টি কম্বল / ৫ কেজি চাল" /></div>
+              <div class="form-group">
+                <label>সক্রিয় প্রজেক্ট নির্বাচন করুন (Active / Pending)</label>
+                <select name="projectId" id="confProjSel">
+                  <option value="">-- কাস্টম বিষয় লিখুন --</option>
+                  ${activeProjects.map(p => `<option value="${esc(p.projectId)}" data-name="${esc(p.projectName)}" data-date="${esc(p.date)}" data-det="${esc(p.defaultAidDetails)}">${esc(p.projectId)} — ${esc(p.projectName)} (${esc(p.status)})</option>`).join("")}
+                </select>
+              </div>
+              <div class="form-group"><label>বিতরণের বিষয় (Subject) *</label><input name="subject" id="confSubj" required placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" /></div>
+              <div class="form-group"><label>প্রদান তারিখ *</label><input name="date" id="confDate" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+              <div class="form-group"><label>সহায়তার বিবরণ (Assistance Details) *</label><input name="details" id="confDet" required placeholder="যেমন: ১টি কম্বল / ৫ কেজি চাল" /></div>
               <button class="btn btn-primary btn-block" type="submit">🚀 চূড়ান্ত তালিকায় (Distributions) পাঠান</button>
             </form>`);
+
+          $("confProjSel").addEventListener("change", (e) => {
+            const opt = e.target.selectedOptions[0];
+            if (opt && opt.value) {
+              $("confSubj").value = opt.dataset.name || "";
+              if (opt.dataset.date) $("confDate").value = opt.dataset.date;
+              if (opt.dataset.det) $("confDet").value = opt.dataset.det;
+            }
+          });
+
           $("confirmDraftForm").addEventListener("submit", async (e) => {
             e.preventDefault();
             const fd = Object.fromEntries(new FormData(e.target).entries());
             try {
               const res = await apiPost({
                 action: "confirm_drafts_to_final",
+                projectId: fd.projectId,
                 rowIndices: sel,
                 subject: fd.subject,
                 date: fd.date,
@@ -1246,11 +1534,11 @@
             `}
             <div class="form-group"><label>পাড়া / মহল্লা *</label>
               <select name="paraSel" id="drParaSel">${listOptionsHtml(paraList, ex?.para || "", true)}</select>
-              <input name="paraMan" id="drParaMan" class="${!ex?.para || paraList.includes(ex.para) ? "hidden" : ""}" value="${esc(ex?.para || "")}" placeholder="পাড়ার নাম লিখুন" style="margin-top:6px;" />
+              <input name="paraMan" id="drParaMan" class="hidden" value="${esc(ex?.para || "")}" placeholder="পাড়ার নাম লিখুন" style="margin-top:6px;" />
             </div>
             <div class="form-group"><label>ক্যাটাগরি *</label>
               <select name="catSel" id="drCatSel">${listOptionsHtml(catList, ex?.category || "", true)}</select>
-              <input name="catMan" id="drCatMan" class="${!ex?.category || catList.includes(ex.category) ? "hidden" : ""}" value="${esc(ex?.category || "")}" placeholder="ক্যাটাগরি লিখুন" style="margin-top:6px;" />
+              <input name="catMan" id="drCatMan" class="hidden" value="${esc(ex?.category || "")}" placeholder="ক্যাটাগরি লিখুন" style="margin-top:6px;" />
             </div>
             <div class="form-group"><label>রেফারেন্স সদস্য</label>
               <select name="refMemberId">${memberOptionsHtml(ex?.refMemberId || "", true)}</select>
@@ -1262,14 +1550,25 @@
           <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "খসড়ায় যোগ করুন"}</button>
         </form>`);
 
-      $("drParaSel").addEventListener("change", (e) => $("drParaMan").classList.toggle("hidden", e.target.value !== "__manual__"));
-      $("drCatSel").addEventListener("change", (e) => $("drCatMan").classList.toggle("hidden", e.target.value !== "__manual__"));
+      const syncDrCustom = (selId, manId) => {
+        const sel = $(selId), man = $(manId);
+        const toggle = () => {
+          const isCust = sel.value === "__manual__" || sel.value === "অন্যান্য" || sel.value === "Others";
+          man.classList.toggle("hidden", !isCust);
+        };
+        sel.addEventListener("change", toggle);
+        toggle();
+      };
+      syncDrCustom("drParaSel", "drParaMan");
+      syncDrCustom("drCatSel", "drCatMan");
 
       $("draftForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
-        fd.para = fd.paraSel === "__manual__" ? fd.paraMan : fd.paraSel;
-        fd.category = fd.catSel === "__manual__" ? fd.catMan : fd.catSel;
+        const isParaCust = fd.paraSel === "__manual__" || fd.paraSel === "অন্যান্য" || fd.paraSel === "Others";
+        const isCatCust = fd.catSel === "__manual__" || fd.catSel === "অন্যান্য" || fd.catSel === "Others";
+        fd.para = (isParaCust && fd.paraMan.trim()) ? fd.paraMan.trim() : fd.paraSel;
+        fd.category = (isCatCust && fd.catMan.trim()) ? fd.catMan.trim() : fd.catSel;
         try {
           if (isEdit) {
             await apiPost({ action: "update_distribution_draft", rowIndex: ex.rowIndex, data: fd });
@@ -1284,9 +1583,86 @@
       });
     };
 
+    async function renderProjectsSub(el) {
+      const res = await apiPost({ action: "manage_projects", subAction: "list" });
+      state.cache.projects = res.list || [];
+      el.innerHTML = `
+        <div class="card-head">
+          <h3>বিতরণ প্রজেক্টসমূহ (${state.cache.projects.length})</h3>
+          <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>আইডি</th><th>প্রজেক্টের নাম</th><th>তারিখ</th><th>বাজেট / বিবরণ</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+            <tbody>
+              ${state.cache.projects.map(p => {
+                const isComp = p.status === "Completed";
+                const bCls = isComp ? "badge-green" : (p.status === "Active" ? "badge-warn" : "badge-red");
+                return `
+                  <tr>
+                    <td><strong>${esc(p.projectId)}</strong></td>
+                    <td>${esc(p.projectName)}</td>
+                    <td>${esc(p.date)}</td>
+                    <td>${esc(p.defaultAidDetails || "-")}</td>
+                    <td><span class="badge ${bCls}">${esc(p.status)}</span></td>
+                    <td>
+                      ${isComp ? `<span class="badge badge-green">🔒 লকড (Completed)</span>` : `
+                        <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
+                        <button class="btn btn-primary btn-sm" onclick="markProjectCompleted('${esc(p.projectId)}')">✅ বিতরণ শেষ</button>
+                      `}
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
+    }
+
+    window.openProjectModal = (pid) => {
+      const ex = pid ? state.cache.projects.find(p => p.projectId === pid) : null;
+      const isEdit = !!ex;
+      openModal(isEdit ? "প্রজেক্ট আপডেট (" + ex.projectId + ")" : "নতুন বিতরণ প্রজেক্ট", `
+        <form id="projForm">
+          <div class="form-group"><label>প্রজেক্টের নাম *</label><input name="projectName" value="${esc(ex?.projectName || "")}" placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" required /></div>
+          <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${esc(ex?.date || new Date().toISOString().slice(0, 10))}" required /></div>
+          <div class="form-group"><label>বাজেট / সহায়তা বিবরণ</label><input name="defaultAidDetails" value="${esc(ex?.defaultAidDetails || "")}" placeholder="যেমন: ১টি কম্বল (বাজেট ৫০,০০০৳)" /></div>
+          <div class="form-group"><label>স্ট্যাটাস</label>
+            <select name="status">
+              <option value="Active" ${(ex?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
+              <option value="Pending" ${ex?.status === "Pending" ? "selected" : ""}>Pending</option>
+              ${isEdit ? `<option value="Completed">Completed (বিতরণ শেষ)</option>` : ""}
+            </select>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "প্রজেক্ট তৈরি করুন"}</button>
+        </form>`);
+      $("projForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          const res = await apiPost({ action: "manage_projects", subAction: isEdit ? "edit" : "add", projectId: ex?.projectId, data: fd });
+          showToast(res.message || "প্রজেক্ট সংরক্ষিত হয়েছে");
+          closeModal();
+          loadTab("distributions");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+
+    window.markProjectCompleted = async (pid) => {
+      if (!confirm(pid + " প্রজেক্টটি 'Completed (বিতরণ শেষ)' হিসেবে লক করতে চান? এরপর এতে আর কোনো গ্রহীতা যুক্ত করা যাবে না।")) return;
+      try {
+        await apiPost({ action: "manage_projects", subAction: "edit", projectId: pid, data: { status: "Completed" } });
+        showToast("প্রজেক্টটি Completed হিসেবে লক করা হয়েছে");
+        loadTab("distributions");
+      } catch (err) { showToast(err.message, true); }
+    };
+
     async function renderFinalDistSub(el) {
       const res = await apiPost({ action: "get_admin_distributions" });
       const items = res.items || [];
+      const dupFlags = findSameFamilyIndices(items);
+      items.forEach((it, i) => it._isDup = dupFlags[i]);
+
       const summary = res.projectSummary || [];
       const filters = res.filters || {};
 
@@ -1295,8 +1671,11 @@
           ${summary.map(s => `<div class="stat-box"><small>${esc(s.subject)}</small><strong>${s.count} জন</strong></div>`).join("")}
         </div>
         <div class="card-head">
-          <h3>চূড়ান্ত বিতরণ তালিকা (<span id="finalCountSpan">${items.length}</span>)</h3>
+          <h3>চূড়ান্ত বিতরণ তালিকা (<span id="finalCountSpan">${items.length}</span>) <span class="badge badge-green">🔒 Read-Only</span></h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              <input type="checkbox" id="finDupOnly" /> 🔍 একই পরিবার যাচাই
+            </label>
             <button class="btn btn-outline btn-sm" id="dlCsvBtn">📥 CSV ডাউনলোড</button>
             <button class="btn btn-outline btn-sm" id="printDistBtn">🖨️ প্রিন্ট / PDF</button>
           </div>
@@ -1314,37 +1693,50 @@
           </table>
         </div>`;
 
+      const tbody = el.querySelector("#finalTbody");
+      const countSpan = el.querySelector("#finalCountSpan");
+      const searchEl = el.querySelector("#finSearch");
+      const subjEl = el.querySelector("#finSubjF");
+      const paraEl = el.querySelector("#finParaF");
+      const yearEl = el.querySelector("#finYearF");
+      const dupEl = el.querySelector("#finDupOnly");
+
       let currentFiltered = items;
       function drawFinal() {
-        const q = ($("finSearch").value || "").toLowerCase();
-        const su = $("finSubjF").value;
-        const pa = $("finParaF").value;
-        const yr = $("finYearF").value;
+        const q = (searchEl.value || "").toLowerCase();
+        const su = subjEl.value;
+        const pa = paraEl.value;
+        const yr = yearEl.value;
+        const dupOnly = dupEl.checked;
 
         currentFiltered = items.filter(it => {
+          if (dupOnly && !it._isDup) return false;
           if (su && it.subject !== su) return false;
           if (pa && it.para !== pa) return false;
           if (yr && !it.date.startsWith(yr)) return false;
-          if (q && !(it.distId + " " + it.name + " " + it.subject + " " + it.para).toLowerCase().includes(q)) return false;
+          if (q && !(it.distId + " " + it.name + " " + it.fatherName + " " + it.subject + " " + it.para).toLowerCase().includes(q)) return false;
           return true;
         });
 
-        $("finalCountSpan").textContent = currentFiltered.length;
-        $("finalTbody").innerHTML = currentFiltered.map(it => `
-          <tr>
+        countSpan.textContent = currentFiltered.length;
+        tbody.innerHTML = currentFiltered.map(it => `
+          <tr class="${it._isDup ? "dup-row" : ""}">
             <td><strong>${esc(it.distId)}</strong></td>
             <td>${esc(it.date)}</td>
             <td>${esc(it.subject)}</td>
             <td>${esc(it.details)}</td>
-            <td><strong>${esc(it.name)}</strong><br><small style="color:var(--text-muted)">${esc(it.fatherName)}</small></td>
+            <td>
+              <strong>${esc(it.name)}</strong> ${it._isDup ? `<span class="badge badge-warn">⚠️ একই পরিবার</span>` : ""}
+              <br><small style="color:var(--text-muted)">${esc(it.fatherName)}</small>
+            </td>
             <td>${esc(it.para)}</td>
             <td>${esc(it.category)}</td>
           </tr>`).join("");
       }
       drawFinal();
-      ["finSearch", "finSubjF", "finParaF", "finYearF"].forEach(id => $(id).addEventListener("input", drawFinal));
+      [searchEl, subjEl, paraEl, yearEl, dupEl].forEach(inp => inp.addEventListener("input", drawFinal));
 
-      $("dlCsvBtn").addEventListener("click", () => {
+      el.querySelector("#dlCsvBtn").addEventListener("click", () => {
         const headers = ["Dist ID", "Date", "Subject", "Details", "Name", "Father/Husband", "Para", "Category", "Ref Member"];
         const rows = currentFiltered.map(it => [
           it.distId, it.date, it.subject, it.details, it.name, it.fatherName, it.para, it.category, it.refMemberId
@@ -1357,9 +1749,9 @@
         a.click();
       });
 
-      $("printDistBtn").addEventListener("click", () => {
+      el.querySelector("#printDistBtn").addEventListener("click", () => {
         const w = window.open("", "_blank");
-        w.document.write(`<html><head><title>বিতরণ তালিকা — বাঁশহাটা ফাউন্ডেশন</title><style>body{font-family:sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px;text-align:left;}h2{margin-bottom:10px;}</style></head><body><h2>বাঁশহাটা ফাউন্ডেশন — চূড়ান্ত বিতরণ তালিকা (${currentFiltered.length} জন)</h2>${$("finalPrintArea").innerHTML}</body></html>`);
+        w.document.write(`<html><head><title>বিতরণ তালিকা — বাঁশহাটা ফাউন্ডেশন</title><style>@page{size:A4;margin:14mm;}body{font-family:sans-serif;padding:10px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px;text-align:left;}h2{color:#024B37;margin-bottom:10px;}</style></head><body><h2>বাঁশহাটা ফাউন্ডেশন — চূড়ান্ত বিতরণ তালিকা (${currentFiltered.length} জন)</h2>${el.querySelector("#finalPrintArea").innerHTML}</body></html>`);
         w.document.close();
         w.print();
       });
@@ -1384,7 +1776,7 @@
             <button class="btn btn-primary" type="submit">সেটিংস সংরক্ষণ করুন</button>
           </form>
         </div>`;
-      $("settingsForm").addEventListener("submit", async (e) => {
+      el.querySelector("#settingsForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
@@ -1425,7 +1817,7 @@
             </table>
           </div>
         </div>`;
-      $("addUserBtn").addEventListener("click", () => openUserModal(null));
+      el.querySelector("#addUserBtn").addEventListener("click", () => openUserModal(null));
     }
 
     window.openUserModal = (uid) => {
@@ -1528,13 +1920,19 @@
     function renderProfile(el) {
       const u = state.session.user;
       el.innerHTML = `
-        <div class="card" style="max-width:580px;">
-          <div class="card-head"><h3>আমার প্রোফাইল ও নিরাপত্তা</h3><span class="badge badge-green">${esc(u.role)}</span></div>
-          <div style="display:flex; align-items:center; gap:14px; margin-bottom:18px; padding:12px; background:var(--surface-2); border-radius:12px;">
+        <div class="card" style="max-width:620px;">
+          <div class="card-head">
+            <h3>আমার প্রোফাইল ও নিরাপত্তা</h3>
+            <span class="badge badge-green">${esc(u.role)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:14px; margin-bottom:18px; padding:14px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
             <div class="avatar" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
             <div>
               <div style="font-weight:700; font-size:16px;">${esc(u.fullName)}</div>
-              <small style="color:var(--text-muted)">ID: ${esc(u.userId)} | সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</small>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+                <span class="badge badge-green">ID: ${esc(u.userId)}</span>
+                <span class="badge badge-warn">সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
+              </div>
             </div>
           </div>
 
@@ -1552,23 +1950,31 @@
               <div class="form-group"><label>সদস্য আইডি</label><select name="memberId">${memberOptionsHtml(u.memberId || "", true)}</select></div>
             </div>
             <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
-            <div class="grid-2">
-              <div class="form-group"><label>নতুন Pin1 (ঐচ্ছিক)</label><input name="newPin1" type="password" inputmode="numeric" placeholder="পরিবর্তন করতে চাইলে" /></div>
-              <div class="form-group"><label>নতুন Password / Pin2 (ঐচ্ছিক)</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে" /></div>
+            <div style="border-top:1px solid var(--border); margin:14px 0 12px; padding-top:12px;">
+              <small style="color:var(--text-muted); font-weight:600; display:block; margin-bottom:8px;">🔒 নিরাপত্তা পিন ও পাসওয়ার্ড পরিবর্তন (ঐচ্ছিক)</small>
+              <div class="grid-2">
+                <div class="form-group"><label>নতুন Pin1</label><input name="newPin1" type="password" inputmode="numeric" placeholder="পরিবর্তন করতে চাইলে" /></div>
+                <div class="form-group"><label>নতুন Password / Pin2</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে" /></div>
+              </div>
             </div>
             <button class="btn btn-primary" type="submit">প্রোফাইল ও নিরাপত্তা আপডেট করুন</button>
           </form>
         </div>`;
 
-      $("uploadPhotoBtn").addEventListener("click", () => {
-        const file = $("photoFileInput").files[0];
+      const photoBtn = el.querySelector("#uploadPhotoBtn");
+      const photoFile = el.querySelector("#photoFileInput");
+      const photoUrlInp = el.querySelector("#profilePhotoUrlInput");
+      const avatarPrev = el.querySelector("#profileAvatarPreview");
+
+      photoBtn.addEventListener("click", () => {
+        const file = photoFile.files[0];
         if (!file) return showToast("আগে একটি ছবি নির্বাচন করুন", true);
         if (file.size > 400 * 1024) return showToast("ছবির সাইজ ৪০০ কেবি-এর কম হতে হবে", true);
         const reader = new FileReader();
         reader.onload = async () => {
           try {
             const base64 = String(reader.result).split(",")[1];
-            $("uploadPhotoBtn").disabled = true;
+            photoBtn.disabled = true;
             const res = await apiPost({
               action: "upload_profile_photo",
               fileName: file.name,
@@ -1577,20 +1983,20 @@
             });
             state.session.user.photoUrl = res.photoUrl;
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
-            $("profilePhotoUrlInput").value = res.photoUrl;
-            $("profileAvatarPreview").innerHTML = `<img src="${esc(res.photoUrl)}" alt="">`;
+            photoUrlInp.value = res.photoUrl;
+            avatarPrev.innerHTML = `<img src="${esc(res.photoUrl)}" alt="">`;
             updateTopbarUser();
             showToast("প্রোফাইল ছবি আপলোড হয়েছে!");
           } catch (err) {
             showToast(err.message, true);
           } finally {
-            $("uploadPhotoBtn").disabled = false;
+            photoBtn.disabled = false;
           }
         };
         reader.readAsDataURL(file);
       });
 
-      $("credForm").addEventListener("submit", async (e) => {
+      el.querySelector("#credForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
@@ -1606,7 +2012,7 @@
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
           updateTopbarUser();
           showToast("প্রোফাইল ও নিরাপত্তা তথ্য আপডেট হয়েছে");
-          renderProfile(el);
+          loadTab("profile");
         } catch (err) { showToast(err.message, true); }
       });
     }
