@@ -889,9 +889,6 @@
       $("modalBody").innerHTML = "";
     }
     $("modalCloseBtn").addEventListener("click", closeModal);
-    $("modalBackdrop").addEventListener("click", (e) => {
-      if (e.target === $("modalBackdrop")) closeModal();
-    });
 
     /* Passwordless-UserID Auth Flow */
     $("step1Form").addEventListener("submit", async (e) => {
@@ -962,48 +959,32 @@
 
     /* Navigation (Strict Role Isolation) */
     function getAllowedTabs(role) {
-      if (role === "Cashier") {
-        return [
-          { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
-          { id: "transactions", label: "💳 লেনদেন" },
-          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
-        ];
-      }
-      if (role === "Viewer") {
-        return [
-          { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
-          { id: "members", label: "👥 সদস্য" },
-          { id: "transactions", label: "💳 লেনদেন" },
-          { id: "committee", label: "🏛️ কমিটি" },
-          { id: "donors", label: "🤝 দাতা" },
-          { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" },
-          { id: "projects", label: "📋 প্রজেক্ট" }
-        ];
-      }
-      const tabs = [
+      const baseTabs = [
         { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
-        { id: "members", label: "👥 সদস্য" }
-      ];
-      if (role === "Owner" || role === "Admin") {
-        tabs.push(
-          { id: "transactions", label: "💳 লেনদেন" },
-          { id: "committee", label: "🏛️ কমিটি" },
-          { id: "donors", label: "🤝 দাতা" }
-        );
-      }
-      tabs.push(
+        { id: "members", label: "👥 সদস্য" },
+        { id: "transactions", label: "💳 লেনদেন" },
+        { id: "committee", label: "🏛️ কমিটি" },
+        { id: "donors", label: "🤝 দাতা" },
         { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" },
         { id: "projects", label: "📋 প্রজেক্ট" }
-      );
+      ];
+      if (role === "Viewer") return baseTabs;
       if (role === "Owner") {
-        tabs.push(
+        return baseTabs.concat([
           { id: "settings", label: "⚙️ সেটিংস" },
           { id: "users", label: "🛡️ ইউজার" },
-          { id: "audit", label: "📜 অডিট লগ" }
-        );
+          { id: "audit", label: "📜 অডিট লগ" },
+          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
+        ]);
       }
-      tabs.push({ id: "profile", label: "🔑 প্রোফাইল ও পিন" });
-      return tabs;
+      if (role === "Admin") {
+        return baseTabs.concat([
+          { id: "settings", label: "⚙️ সেটিংস" },
+          { id: "users", label: "🛡️ ইউজার" },
+          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
+        ]);
+      }
+      return baseTabs.concat([{ id: "profile", label: "🔑 প্রোফাইল ও পিন" }]);
     }
 
     function updateTopbarUser() {
@@ -1066,10 +1047,7 @@
       // Mobile Bottom Navigation
       const mobBar = $("mobileBottomNav");
       mobBar.classList.remove("hidden");
-      let primaryIds;
-      if (role === "Cashier") primaryIds = ["dashboard", "transactions", "profile"];
-      else if (role === "User") primaryIds = ["dashboard", "members", "distributions", "projects", "profile"];
-      else primaryIds = ["dashboard", "members", "transactions", "distributions"];
+      const primaryIds = ["dashboard", "members", "transactions", "distributions"];
 
       const primaryTabs = primaryIds.map(id => tabs.find(t => t.id === id)).filter(Boolean);
       const primarySet = new Set(primaryTabs.map(t => t.id));
@@ -1145,7 +1123,9 @@
         apiGet("donors").catch(() => ({ total: 0 })),
         apiGet("transactions", { limit: 5 }).catch(() => ({ items: [] })),
         apiPost({ action: "get_projects" }).catch(() => ({ projects: [] })),
-        apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
+        role === "Viewer"
+          ? Promise.resolve({ drafts: [] })
+          : apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
       ]);
 
       const f = d.financial || {}, m = d.members || {}, c = d.counts || {}, a = d.accounts || {};
@@ -1333,7 +1313,9 @@
 
     /* 2. Members (Auto ID + 5-Month Cancel Rule + Filters & Dynamic Serial) */
     async function renderMembers(el) {
-      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
+      const role = state.session.user.role;
+      const canEdit = ["Owner", "Admin"].includes(role);
+      const canDelete = (role === "Owner");
       const data = await apiPost({ action: "get_admin_members" });
       state.cache.members = data.list || [];
 
@@ -1398,7 +1380,7 @@
               <td><span class="badge ${stBadge}">${esc(m.status)}</span></td>
               ${canEdit ? `<td>
                 <button class="btn btn-outline btn-sm" onclick="editMemberModal('${esc(m.memberId)}')">এডিট</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteMember('${esc(m.memberId)}')">মুছুন</button>
+                ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteMember('${esc(m.memberId)}')">মুছুন</button>` : ""}
               </td>` : ""}
             </tr>`;
         }).join("");
@@ -1569,7 +1551,7 @@
             <td><small>${esc(tx.transactionId || "-")}</small></td>
             ${isAdmin ? `<td class="no-print">
               <button class="btn btn-outline btn-sm" onclick="openTxModal(true, ${tx.rowIndex})">এডিট</button>
-              ${tx.publicNo ? `<button class="btn btn-danger btn-sm" onclick="deleteTx('${esc(tx.publicNo)}')">মুছুন</button>` : ""}
+              ${role === "Owner" && tx.publicNo ? `<button class="btn btn-danger btn-sm" onclick="deleteTx('${esc(tx.publicNo)}')">মুছুন</button>` : ""}
             </td>` : ""}
           </tr>`).join("");
       }
@@ -1921,8 +1903,12 @@
 
     /* 5. Donors (Auto ID + Guardian/Private Phone + Display Mode) */
     async function renderDonors(el) {
-      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
-      const res = await apiPost({ action: "manage_donors", subAction: "list" });
+      const role = state.session.user.role;
+      const canEdit = ["Owner", "Admin"].includes(role);
+      const canDelete = (role === "Owner");
+      const res = (role === "User")
+        ? await apiGet("donors")
+        : await apiPost({ action: "manage_donors", subAction: "list" });
       state.cache.donors = res.list || [];
       el.innerHTML = `
         <div class="card">
@@ -1940,10 +1926,10 @@
                     <td><strong>${esc(d.name)}</strong>${d.phone ? `<br><small style="color:var(--text-muted)">📞 ${esc(d.phone)}</small>` : ""}</td>
                     <td>${esc(d.type)}</td>
                     <td>${fmtMoney(d.totalDonated)}</td>
-                    <td><span class="badge badge-warn">${esc(d.showPublicly)}</span></td>
+                    <td><span class="badge badge-warn">${esc(d.showPublicly || "নাম প্রকাশ করুন")}</span></td>
                     ${canEdit ? `<td>
                       <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
-                      <button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>
+                      ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>` : ""}
                     </td>` : ""}
                   </tr>`).join("")}
               </tbody>
@@ -2010,13 +1996,15 @@
 
     /* 6. Real Distribution_Draft & Locked Distributions Sync */
     async function renderDistributionsHub(el) {
-      if (!["drafts", "final"].includes(state.distSubTab)) state.distSubTab = "drafts";
+      const isViewer = state.session.user.role === "Viewer";
+      if (isViewer) state.distSubTab = "final";
+      else if (!["drafts", "final"].includes(state.distSubTab)) state.distSubTab = "drafts";
 
       el.innerHTML = `
         <div class="card">
           <div class="sub-tabs">
-            <button class="sub-tab ${state.distSubTab === "drafts" ? "active" : ""}" data-sub="drafts">১. গ্রহীতা খসড়া ও যাচাই-বাছাই</button>
-            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">২. চূড়ান্ত বিতরণ (Locked)</button>
+            ${!isViewer ? `<button class="sub-tab ${state.distSubTab === "drafts" ? "active" : ""}" data-sub="drafts">১. গ্রহীতা খসড়া ও যাচাই-বাছাই</button>` : ""}
+            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">${isViewer ? "চূড়ান্ত বিতরণ (Locked)" : "২. চূড়ান্ত বিতরণ (Locked)"}</button>
           </div>
           <div id="distSubContent">লোড হচ্ছে...</div>
         </div>`;
@@ -2560,14 +2548,14 @@
       });
     }
 
-    /* 7. Settings (Owner Only) */
+    /* 7. Settings (Owner & Admin) */
     async function renderSettings(el) {
       const data = await apiGet("settings");
       const settings = data.settings || {};
       const keys = Object.keys(settings);
       el.innerHTML = `
         <div class="card">
-          <div class="card-head"><h3>প্রতিষ্ঠান ও অ্যাপ সেটিংস (Owner)</h3></div>
+          <div class="card-head"><h3>প্রতিষ্ঠান ও অ্যাপ সেটিংস</h3></div>
           <form id="settingsForm">
             <div class="grid-2">
               ${keys.map(k => `
@@ -2589,8 +2577,10 @@
       });
     }
 
-    /* 8. User Management (Owner Only + Reset PIN/Pass) */
+    /* 8. User Management (Owner Full + Admin Restricted + Reset PIN/Pass) */
     async function renderUsers(el) {
+      const actorRole = state.session.user.role;
+      const canDeleteUser = (actorRole === "Owner");
       const res = await apiPost({ action: "manage_users", subAction: "list" });
       state.cache.users = res.users || [];
       el.innerHTML = `
@@ -2613,7 +2603,7 @@
                     <td>
                       <button class="btn btn-outline btn-sm" onclick="openUserModal('${esc(u.userId)}')">এডিট</button>
                       <button class="btn btn-outline btn-sm" onclick="resetUserCredModal('${esc(u.userId)}')">🔑 রিসেট</button>
-                      <button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.userId)}')">মুছুন</button>
+                      ${canDeleteUser ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.userId)}')">মুছুন</button>` : ""}
                     </td>
                   </tr>`).join("")}
               </tbody>
@@ -2626,22 +2616,32 @@
     window.openUserModal = (uid) => {
       const existing = uid ? state.cache.users.find(u => u.userId === uid) : null;
       const isEdit = !!existing;
+      const isOwnerActor = (state.session.user.role === "Owner");
+      const defRole = existing?.role || "User";
+      const roleOptionsHtml = isOwnerActor
+        ? `
+            <option value="Owner" ${defRole === "Owner" ? "selected" : ""}>Owner</option>
+            <option value="Admin" ${defRole === "Admin" ? "selected" : ""}>Admin</option>
+            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
+            <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
+            <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`
+        : `
+            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
+            <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
+            <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`;
+
       openModal(isEdit ? "ইউজার আপডেট (" + existing.userId + ")" : "নতুন ইউজার তৈরি", `
         <form id="userForm">
           <div class="grid-2">
-            <div class="form-group"><label>ইউজার আইডি</label><input name="userId" value="${isEdit ? esc(existing.userId) : "AUTO"}" readonly /></div>
-            <div class="form-group"><label>পুরো নাম *</label><input name="fullName" value="${esc(existing?.fullName || "")}" required /></div>
-            <div class="form-group"><label>রোল</label>
-              <select name="role">
-                <option value="Owner" ${existing?.role === "Owner" ? "selected" : ""}>Owner</option>
-                <option value="Admin" ${existing?.role === "Admin" ? "selected" : ""}>Admin</option>
-                <option value="Cashier" ${existing?.role === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
-                <option value="Viewer" ${existing?.role === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
-                <option value="User" ${(existing?.role || "User") === "User" ? "selected" : ""}>User</option>
-              </select>
-            </div>
+            ${isEdit
+              ? `<div class="form-group"><label>ইউজার আইডি</label><input name="userId" value="${esc(existing.userId)}" readonly /></div>`
+              : `<input type="hidden" name="userId" value="AUTO" />`}
             <div class="form-group"><label>সদস্য আইডি (ঐচ্ছিক)</label>
-              <select name="memberId">${memberOptionsHtml(existing?.memberId || "", true)}</select>
+              <select name="memberId" id="userMemberSelect">${memberOptionsHtml(existing?.memberId || "", true)}</select>
+            </div>
+            <div class="form-group"><label>পুরো নাম *</label><input name="fullName" id="userFullNameInput" value="${esc(existing?.fullName || "")}" required /></div>
+            <div class="form-group"><label>রোল</label>
+              <select name="role">${roleOptionsHtml}</select>
             </div>
             <div class="form-group"><label>স্ট্যাটাস</label>
               <select name="status">
@@ -2656,6 +2656,16 @@
           </div>
           <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
         </form>`);
+      $("userMemberSelect").addEventListener("change", (e) => {
+        const mid = e.target.value;
+        if (!mid) return;
+        const mObj = (state.meta.members || []).find(m => m.memberId === mid);
+        const opt = e.target.selectedOptions[0];
+        const extracted = mObj && mObj.name
+          ? mObj.name
+          : (opt ? opt.textContent.replace(/^[^—]+—\s*/, "").trim() : "");
+        if (extracted) $("userFullNameInput").value = extracted;
+      });
       $("userForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
