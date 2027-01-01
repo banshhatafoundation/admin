@@ -1015,10 +1015,6 @@
               </td>` : ""}
             </tr>`;
         }).join("");
-
-        grid.querySelectorAll(".view-proj-final-btn").forEach(btn => {
-          btn.addEventListener("click", () => viewProjectFinal(btn.dataset.subj));
-        });
       }
       draw();
 
@@ -1433,7 +1429,7 @@
       el.querySelectorAll(".sub-tab").forEach(b => {
         b.addEventListener("click", () => {
           state.distSubTab = b.dataset.sub;
-          renderDistributionsHub(el);
+          loadTab("distributions");
         });
       });
 
