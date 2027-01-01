@@ -2276,7 +2276,10 @@
         <div class="card">
           <div class="card-head">
             <h3>বিতরণ প্রজেক্ট ও পরিকল্পনা (<span id="projCountSpan">${state.cache.projects.length}</span>)</h3>
-            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>` : ""}
+            ${canEdit ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="sendPushBtn">📢 পুশ নোটিফিকেশন</button>
+              <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
+            </div>` : ""}
           </div>
           <div class="sub-tabs" id="projFilterPills" style="border-bottom:none; margin-bottom:10px; padding-bottom:0;">
             <button class="sub-tab ${state.projFilter === "ALL" ? "active" : ""}" data-f="ALL">সকল (${state.cache.projects.length})</button>
@@ -2326,6 +2329,7 @@
                     <button class="btn btn-outline btn-sm view-proj-final-btn" data-subj="${esc(p.projectName)}">👁️ চূড়ান্ত তালিকা</button>
                   ` : (canEdit ? `
                     <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
+                    ${p.status === "Active" ? `<button class="btn btn-outline btn-sm send-proj-push-btn" data-pid="${esc(p.projectId)}">📢 নোটিফিকেশন</button>` : ""}
                     <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">🚀 চূড়ান্ত করুন (Finalize)</button>
                   ` : `<span class="badge badge-warn">চলমান / পরিকল্পনাধীন</span>`)}
                 </div>
@@ -2335,6 +2339,9 @@
 
         grid.querySelectorAll(".view-proj-final-btn").forEach(btn => {
           btn.addEventListener("click", () => viewProjectFinal(btn.dataset.subj));
+        });
+        grid.querySelectorAll(".send-proj-push-btn").forEach(btn => {
+          btn.addEventListener("click", () => openPushNotificationModal(btn.dataset.pid));
         });
       }
 
@@ -2346,8 +2353,38 @@
           drawProjects();
         });
       });
-      if (canEdit) el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
+      if (canEdit) {
+        el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
+        el.querySelector("#sendPushBtn").addEventListener("click", () => openPushNotificationModal(null));
+      }
     }
+
+    window.openPushNotificationModal = (pid) => {
+      const p = pid ? (state.cache.projects || []).find(x => x.projectId === pid) : null;
+      const defTitle = p ? `চলমান উদ্যোগ: ${p.projectName}` : "";
+      const defBody = p ? (p.planDetails || "আমাদের চলমান মানবিক উদ্যোগে অনুদান দিয়ে সহযোগিতা করুন।") : "";
+      openModal("📢 অ্যাপ পুশ নোটিফিকেশন পাঠান", `
+        <form id="pushNotifForm">
+          <div class="form-group"><label>শিরোনাম (Title) *</label><input name="title" value="${esc(defTitle)}" placeholder="যেমন: চলমান উদ্যোগ: শীতবস্ত্র বিতরণ" required /></div>
+          <div class="form-group"><label>বার্তা (Message Body) *</label><textarea name="body" placeholder="অ্যাপ ব্যবহারকারীদের জন্য সংক্ষিপ্ত বার্তা লিখুন..." required>${esc(defBody)}</textarea></div>
+          <div class="form-group"><label>লিংক URL (ঐচ্ছিক)</label><input name="url" value="/p/donation.html" placeholder="/p/donation.html" /></div>
+          <button class="btn btn-primary btn-block" type="submit">🚀 পুশ নোটিফিকেশন পাঠান</button>
+        </form>`);
+      $("pushNotifForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          const res = await apiPost({
+            action: "send_push_notification",
+            title: fd.title,
+            body: fd.body,
+            url: fd.url
+          });
+          showToast(res.message || "পুশ নোটিফিকেশন পাঠানো হয়েছে!");
+          closeModal();
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
 
     window.viewProjectFinal = (projName) => {
       state.finalSubjectFilter = projName;
