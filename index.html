@@ -1015,6 +1015,10 @@
               </td>` : ""}
             </tr>`;
         }).join("");
+
+        grid.querySelectorAll(".view-proj-final-btn").forEach(btn => {
+          btn.addEventListener("click", () => viewProjectFinal(btn.dataset.subj));
+        });
       }
       draw();
 
@@ -1443,7 +1447,7 @@
       const canConfirm = (role === "Owner" || role === "Admin");
       const [res, projRes] = await Promise.all([
         apiPost({ action: "get_distribution_drafts" }),
-        apiPost({ action: "get_projects" })
+        apiPost({ action: "get_projects" }).catch(() => ({ projects: [] }))
       ]);
       state.cache.drafts = res.drafts || [];
       state.cache.projects = projRes.projects || projRes.list || [];
@@ -1681,10 +1685,10 @@
     /* 6B. Dedicated Top-Level Projects Tab */
     async function renderProjectsTab(el) {
       const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
-      const [res, draftRes] = await Promise.all([
-        apiPost({ action: "get_projects" }),
-        canEdit ? apiPost({ action: "get_distribution_drafts" }) : Promise.resolve({ drafts: [] })
-      ]);
+      const res = await apiPost({ action: "get_projects" });
+      const draftRes = canEdit
+        ? await apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
+        : { drafts: [] };
       state.cache.projects = res.projects || res.list || [];
       state.cache.drafts = draftRes.drafts || [];
 
@@ -1739,7 +1743,7 @@
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   ${isComp ? `
                     <span class="badge badge-green" style="padding:6px 10px;">🔒 সম্পন্ন ও লকড</span>
-                    <button class="btn btn-outline btn-sm" onclick="viewProjectFinal('${esc(p.projectName)}')">👁️ চূড়ান্ত তালিকা</button>
+                    <button class="btn btn-outline btn-sm view-proj-final-btn" data-subj="${esc(p.projectName)}">👁️ চূড়ান্ত তালিকা</button>
                   ` : (canEdit ? `
                     <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
                     <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">🚀 চূড়ান্ত করুন (Finalize)</button>
@@ -1748,6 +1752,10 @@
               </div>
             </div>`;
         }).join("");
+
+        grid.querySelectorAll(".view-proj-final-btn").forEach(btn => {
+          btn.addEventListener("click", () => viewProjectFinal(btn.dataset.subj));
+        });
       }
 
       drawProjects();
