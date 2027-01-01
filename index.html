@@ -99,6 +99,12 @@
     }
     .icon-btn:hover { background: rgba(255,255,255,0.25); }
     .icon-btn.danger { background: var(--accent); border-color: var(--accent); }
+    .bf-ico { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
+    @keyframes bfSpin { to { transform: rotate(360deg); } }
+    .bf-spin .bf-ico { animation: bfSpin 0.8s linear infinite; }
+    .nav-tab, .sub-tab, .login-badge, .card-head h3, .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
 
     /* Login Card */
     .login-wrap {
@@ -583,6 +589,7 @@
     }
     @media (max-width: 480px) {
       body { overflow-x: hidden; }
+      .topbar-actions .hide-sm { display: none; }
       .grid-2 { grid-template-columns: 1fr; }
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
       .stat-box { padding: 11px; }
@@ -658,7 +665,8 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন">🌙 ডার্ক</button>
+      <button class="icon-btn hidden" id="refreshBtn" type="button" title="রিফ্রেশ"></button>
+      <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন"></button>
       <button class="icon-btn danger hidden" id="logoutBtn" type="button">লগআউট</button>
     </div>
   </header>
@@ -666,7 +674,7 @@
   <!-- PASSWORDLESS-USERID 2-STEP LOGIN SCREEN -->
   <section id="loginSection" class="login-wrap">
     <div class="login-card">
-      <span class="login-badge">🔒 ২-ধাপ নিরাপদ লগইন (SHA-256)</span>
+      <span class="login-badge" id="loginShieldBadge">২-ধাপ নিরাপদ লগইন (SHA-256)</span>
       <h2>অ্যাডমিন প্যানেল লগইন</h2>
       <p class="sub">আপনার গোপন পিন-১ দিয়ে প্রবেশ করুন। সিস্টেম স্বয়ংক্রিয়ভাবে আপনার অ্যাকাউন্ট শনাক্ত করবে।</p>
 
@@ -680,7 +688,7 @@
 
       <form id="step2Form" class="hidden">
         <div class="card" style="padding:12px; margin-bottom:14px; background:var(--surface-2); display:flex; align-items:center; gap:12px;">
-          <div class="avatar" id="step2Avatar" style="width:46px; height:46px; font-size:18px;">👤</div>
+          <div class="avatar" id="step2Avatar" style="width:46px; height:46px; font-size:18px;"></div>
           <div>
             <small style="color:var(--text-muted)">শনাক্তকৃত অ্যাকাউন্ট:</small>
             <div id="step2UserInfo" style="font-weight:700; font-size:14px;"></div>
@@ -730,7 +738,7 @@
   <!-- CUSTOM CONFIRM MODAL -->
   <div id="bfConfirmOverlay" class="bf-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bfConfirmTitle">
     <div class="bf-confirm-card">
-      <div id="bfConfirmIcon" class="bf-confirm-icon danger">🗑️</div>
+      <div id="bfConfirmIcon" class="bf-confirm-icon danger"></div>
       <h3 id="bfConfirmTitle" class="bf-confirm-title">নিশ্চিত করুন</h3>
       <p id="bfConfirmMsg" class="bf-confirm-msg"></p>
       <div class="bf-confirm-actions">
@@ -764,6 +772,8 @@
       finalSubjectFilter: "",
       tabLoadSeq: 0,
       loadingCount: 0,
+      silentCount: 0,
+      autoRefreshTimer: null,
       charts: { bar: null, donut: null },
       step1Pending: null,
       meta: {
@@ -780,6 +790,63 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    const BF_ICONS = {
+      dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+      members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      transactions: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
+      committee: '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+      donors: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+      distributions: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+      projects: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+      shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+      audit: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+      key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+      moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+      logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+      refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+      bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+      plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+      edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+      eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+      eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+      lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      fileDown: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+      printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+      rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+      package: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+      search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+      phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      idCard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/>',
+      pieChart: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+      barChart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+      menu: '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>'
+    };
+
+    function icon(name, size = 16) {
+      const body = BF_ICONS[name] || "";
+      return `<svg class="bf-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+    }
+
+    function initStaticIcons() {
+      const rBtn = $("refreshBtn");
+      if (rBtn) rBtn.innerHTML = `${icon("refresh", 15)}<span class="hide-sm">রিফ্রেশ</span>`;
+      const lOut = $("logoutBtn");
+      if (lOut) lOut.innerHTML = `${icon("logout", 15)}<span class="hide-sm">লগআউট</span>`;
+      const lBadge = $("loginShieldBadge");
+      if (lBadge) lBadge.innerHTML = `${icon("lock", 14)} ২-ধাপ নিরাপদ লগইন (SHA-256)`;
+      const s2Av = $("step2Avatar");
+      if (s2Av && !s2Av.querySelector("img")) s2Av.innerHTML = icon("user", 20);
+    }
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -854,17 +921,22 @@
     }
 
     /* Theme */
+    function renderThemeBtn(theme) {
+      $("themeToggleBtn").innerHTML = theme === "dark"
+        ? `${icon("sun", 15)}<span>লাইট</span>`
+        : `${icon("moon", 15)}<span>ডার্ক</span>`;
+    }
     function initTheme() {
       const saved = localStorage.getItem("bf_theme") || "light";
       document.documentElement.setAttribute("data-theme", saved);
-      $("themeToggleBtn").textContent = saved === "dark" ? "☀️ লাইট" : "🌙 ডার্ক";
+      renderThemeBtn(saved);
     }
     $("themeToggleBtn").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme");
       const next = cur === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("bf_theme", next);
-      $("themeToggleBtn").textContent = next === "dark" ? "☀️ লাইট" : "🌙 ডার্ক";
+      renderThemeBtn(next);
       if (state.session && state.activeTab === "dashboard") loadTab("dashboard");
     });
 
@@ -874,7 +946,38 @@
       if (state.charts.donut) { try { state.charts.donut.destroy(); } catch (e) {} state.charts.donut = null; }
     }
 
+    function stopAutoRefresh() {
+      if (state.autoRefreshTimer) {
+        clearInterval(state.autoRefreshTimer);
+        state.autoRefreshTimer = null;
+      }
+    }
+
+    function canAutoRefreshNow() {
+      if (!state.session) return false;
+      if (document.hidden) return false;
+      if (state.loadingCount > 0 || state.silentCount > 0) return false;
+      if (state.activeTab === "settings" || state.activeTab === "profile") return false;
+      if (!$("modalBackdrop").classList.contains("hidden")) return false;
+      if (!$("bfConfirmOverlay").classList.contains("hidden")) return false;
+      if (!$("moreDrawerBackdrop").classList.contains("hidden")) return false;
+      const active = document.activeElement;
+      if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return false;
+      return true;
+    }
+
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      state.autoRefreshTimer = setInterval(async () => {
+        if (!canAutoRefreshNow()) return;
+        try {
+          await loadTab(state.activeTab, { silent: true });
+        } catch (e) {}
+      }, 60000);
+    }
+
     function forceLogout(msg) {
+      stopAutoRefresh();
       destroyDashCharts();
       sessionStorage.removeItem(SESSION_KEY);
       state.session = null;
@@ -884,6 +987,7 @@
       $("moreDrawerBackdrop").classList.add("hidden");
       $("mobileBottomNav").classList.add("hidden");
       $("appSection").classList.add("hidden");
+      $("refreshBtn").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       $("loginSection").classList.remove("hidden");
       $("step2Form").classList.add("hidden");
@@ -894,12 +998,15 @@
     }
 
     function beginLoading() {
+      if (state.silentCount > 0) return;
       state.loadingCount++;
       $("globalLoader").classList.remove("hidden");
     }
     function endLoading() {
-      state.loadingCount = Math.max(0, state.loadingCount - 1);
-      if (state.loadingCount === 0) $("globalLoader").classList.add("hidden");
+      if (state.loadingCount > 0) {
+        state.loadingCount--;
+        if (state.loadingCount === 0) $("globalLoader").classList.add("hidden");
+      }
     }
 
     async function apiGet(report, params) {
@@ -980,7 +1087,7 @@
       const okBtn = $("bfConfirmOk");
 
       iconEl.className = "bf-confirm-icon " + (isDanger ? "danger" : "info");
-      iconEl.textContent = isDanger ? "🗑️" : "✅";
+      iconEl.innerHTML = isDanger ? icon("trash", 26) : icon("check", 26);
       titleEl.textContent = title;
       msgEl.textContent = message;
       cancelBtn.textContent = cancelText;
@@ -1084,63 +1191,81 @@
     /* Navigation (Strict Role Isolation) */
     function getAllowedTabs(role) {
       const baseTabs = [
-        { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
-        { id: "members", label: "👥 সদস্য" },
-        { id: "transactions", label: "💳 লেনদেন" },
-        { id: "committee", label: "🏛️ কমিটি" },
-        { id: "donors", label: "🤝 দাতা" },
-        { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" },
-        { id: "projects", label: "📋 প্রজেক্ট" }
+        { id: "dashboard", label: `${icon("dashboard", 15)} ড্যাশবোর্ড` },
+        { id: "members", label: `${icon("members", 15)} সদস্য` },
+        { id: "transactions", label: `${icon("transactions", 15)} লেনদেন` },
+        { id: "committee", label: `${icon("committee", 15)} কমিটি` },
+        { id: "donors", label: `${icon("donors", 15)} দাতা` },
+        { id: "distributions", label: `${icon("distributions", 15)} বিতরণ ও গ্রহীতা` },
+        { id: "projects", label: `${icon("projects", 15)} প্রজেক্ট` }
       ];
       if (role === "Viewer") return baseTabs;
       if (role === "Owner") {
         return baseTabs.concat([
-          { id: "settings", label: "⚙️ সেটিংস" },
-          { id: "users", label: "🛡️ ইউজার" },
-          { id: "audit", label: "📜 অডিট লগ" },
-          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
+          { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
+          { id: "users", label: `${icon("shield", 15)} ইউজার` },
+          { id: "audit", label: `${icon("audit", 15)} অডিট লগ` },
+          { id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }
         ]);
       }
       if (role === "Admin") {
         return baseTabs.concat([
-          { id: "settings", label: "⚙️ সেটিংস" },
-          { id: "users", label: "🛡️ ইউজার" },
-          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
+          { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
+          { id: "users", label: `${icon("shield", 15)} ইউজার` },
+          { id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }
         ]);
       }
-      return baseTabs.concat([{ id: "profile", label: "🔑 প্রোফাইল ও পিন" }]);
+      return baseTabs.concat([{ id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }]);
     }
 
     function updateTopbarUser() {
       const u = state.session.user;
-      $("userBadgeText").textContent = u.role === "Viewer"
-        ? `${u.fullName} (Viewer) • 👁️ পরিদর্শক মোড (শুধুমাত্র দেখার জন্য)`
-        : `${u.fullName} (${u.role})`;
+      $("userBadgeText").innerHTML = u.role === "Viewer"
+        ? `${esc(u.fullName)} (Viewer) • ${icon("eye", 12)} পরিদর্শক মোড (শুধুমাত্র দেখার জন্য)`
+        : `${esc(u.fullName)} (${esc(u.role)})`;
       $("topAvatar").innerHTML = u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : "বাঁ";
     }
 
     async function enterApp() {
       $("loginSection").classList.add("hidden");
       $("appSection").classList.remove("hidden");
+      $("refreshBtn").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
       updateTopbarUser();
       state.activeTab = "dashboard";
       renderNav();
       await Promise.all([refreshMeta(), loadTab("dashboard")]);
+      startAutoRefresh();
     }
 
+    $("refreshBtn").addEventListener("click", async () => {
+      if (!state.session) return;
+      const btn = $("refreshBtn");
+      btn.classList.add("bf-spin");
+      btn.disabled = true;
+      try {
+        await Promise.all([refreshMeta(), loadTab(state.activeTab, { silent: true })]);
+        showToast("তথ্য হালনাগাদ হয়েছে");
+      } catch (e) {
+        showToast(e.message || "রিফ্রেশ ব্যর্থ হয়েছে", true);
+      } finally {
+        btn.classList.remove("bf-spin");
+        btn.disabled = false;
+      }
+    });
+
     const TAB_META = {
-      dashboard:     { ico: "📊", short: "ড্যাশবোর্ড" },
-      members:       { ico: "👥", short: "সদস্য" },
-      transactions:  { ico: "💳", short: "লেনদেন" },
-      committee:     { ico: "🏛️", short: "কমিটি" },
-      donors:        { ico: "🤝", short: "দাতা" },
-      distributions: { ico: "🎁", short: "বিতরণ" },
-      projects:      { ico: "📋", short: "প্রজেক্ট" },
-      settings:      { ico: "⚙️", short: "সেটিংস" },
-      users:         { ico: "🛡️", short: "ইউজার" },
-      audit:         { ico: "📜", short: "অডিট লগ" },
-      profile:       { ico: "🔑", short: "প্রোফাইল" }
+      dashboard:     { ico: "dashboard", short: "ড্যাশবোর্ড" },
+      members:       { ico: "members", short: "সদস্য" },
+      transactions:  { ico: "transactions", short: "লেনদেন" },
+      committee:     { ico: "committee", short: "কমিটি" },
+      donors:        { ico: "donors", short: "দাতা" },
+      distributions: { ico: "distributions", short: "বিতরণ" },
+      projects:      { ico: "projects", short: "প্রজেক্ট" },
+      settings:      { ico: "settings", short: "সেটিংস" },
+      users:         { ico: "shield", short: "ইউজার" },
+      audit:         { ico: "audit", short: "অডিট লগ" },
+      profile:       { ico: "key", short: "প্রোফাইল" }
     };
 
     function closeMoreDrawer() {
@@ -1179,9 +1304,9 @@
       const isMoreActive = moreTabs.some(t => t.id === state.activeTab);
 
       mobBar.innerHTML = primaryTabs.map(t => {
-        const m = TAB_META[t.id] || { ico: "•", short: t.label };
-        return `<button class="mob-nav-btn ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${m.ico}</span><span>${m.short}</span></button>`;
-      }).join("") + (moreTabs.length ? `<button class="mob-nav-btn ${isMoreActive ? "active" : ""}" id="mobMoreBtn"><span class="ico">☰</span><span>আরও</span></button>` : "");
+        const m = TAB_META[t.id] || { ico: "dashboard", short: t.label };
+        return `<button class="mob-nav-btn ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 18)}</span><span>${m.short}</span></button>`;
+      }).join("") + (moreTabs.length ? `<button class="mob-nav-btn ${isMoreActive ? "active" : ""}" id="mobMoreBtn"><span class="ico">${icon("menu", 18)}</span><span>আরও</span></button>` : "");
 
       mobBar.querySelectorAll("[data-tab]").forEach(btn => {
         btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
@@ -1190,8 +1315,8 @@
       const moreBtn = $("mobMoreBtn");
       if (moreBtn) {
         $("moreDrawerGrid").innerHTML = moreTabs.map(t => {
-          const m = TAB_META[t.id] || { ico: "•", short: t.label };
-          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${m.ico}</span><span>${m.short}</span></button>`;
+          const m = TAB_META[t.id] || { ico: "dashboard", short: t.label };
+          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 20)}</span><span>${m.short}</span></button>`;
         }).join("");
         $("moreDrawerGrid").querySelectorAll("[data-tab]").forEach(btn => {
           btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
@@ -1200,11 +1325,16 @@
       }
     }
 
-    async function loadTab(tab) {
+    async function loadTab(tab, opts) {
+      const silent = Boolean(opts && opts.silent);
       const seq = ++state.tabLoadSeq;
-      destroyDashCharts();
       const container = $("tabContent");
-      container.innerHTML = `<div class="card fade-in" style="text-align:center; padding:32px; color:var(--text-muted);">তথ্য লোড হচ্ছে...</div>`;
+      if (!silent) {
+        destroyDashCharts();
+        container.innerHTML = `<div class="card fade-in" style="text-align:center; padding:32px; color:var(--text-muted);">তথ্য লোড হচ্ছে...</div>`;
+      } else {
+        state.silentCount++;
+      }
       try {
         const temp = document.createElement("div");
         if (tab === "dashboard") await renderDashboard(temp);
@@ -1220,19 +1350,29 @@
         else if (tab === "profile") renderProfile(temp);
 
         if (seq !== state.tabLoadSeq) return;
+        if (silent && !canAutoRefreshNow() && !$("refreshBtn").classList.contains("bf-spin")) return;
+        const keepScroll = silent ? window.scrollY : null;
+        if (silent) destroyDashCharts();
         container.innerHTML = "";
         while (temp.firstChild) container.appendChild(temp.firstChild);
         if (typeof temp._afterMount === "function") temp._afterMount();
-        container.classList.remove("fade-in");
-        void container.offsetWidth;
-        container.classList.add("fade-in");
+        if (silent && keepScroll !== null) {
+          window.scrollTo(0, keepScroll);
+        } else {
+          container.classList.remove("fade-in");
+          void container.offsetWidth;
+          container.classList.add("fade-in");
+        }
       } catch (err) {
         if (seq !== state.tabLoadSeq) return;
+        if (silent) return;
         container.innerHTML = `
           <div class="card fade-in" style="text-align:center; padding:26px;">
-            <p style="color:var(--accent); font-weight:600; margin-bottom:12px;">⚠️ ত্রুটি: ${esc(err.message)}</p>
-            <button class="btn btn-primary btn-sm" type="button" onclick="loadTab('${esc(tab)}')">🔄 পুনরায় চেষ্টা করুন</button>
+            <p style="color:var(--accent); font-weight:600; margin-bottom:12px;">${icon("alert", 16)} ত্রুটি: ${esc(err.message)}</p>
+            <button class="btn btn-primary btn-sm" type="button" onclick="loadTab('${esc(tab)}')">${icon("refresh", 14)} পুনরায় চেষ্টা করুন</button>
           </div>`;
+      } finally {
+        if (silent) state.silentCount = Math.max(0, state.silentCount - 1);
       }
     }
 
@@ -1277,11 +1417,11 @@
 
         <div class="charts-grid">
           <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>📊 মাসিক আয় বনাম ব্যয় (${esc(rep.selectedYear || "")})</h3></div>
+            <div class="card-head"><h3>${icon("barChart", 17)} মাসিক আয় বনাম ব্যয় (${esc(rep.selectedYear || "")})</h3></div>
             <div class="chart-box"><canvas id="dashBarChart"></canvas></div>
           </div>
           <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>🍩 তহবিল ও অ্যাকাউন্ট অনুপাত</h3></div>
+            <div class="card-head"><h3>${icon("pieChart", 17)} তহবিল ও অ্যাকাউন্ট অনুপাত</h3></div>
             <div class="chart-box"><canvas id="dashDonutChart"></canvas></div>
           </div>
         </div>
@@ -1301,7 +1441,7 @@
         <div class="grid-2">
           <div class="card" style="margin-bottom:0;">
             <div class="card-head">
-              <h3>💳 সাম্প্রতিক ৫টি লেনদেন</h3>
+              <h3>${icon("transactions", 17)} সাম্প্রতিক ৫টি লেনদেন</h3>
               ${allowedIds.includes("transactions") ? `<button class="btn btn-outline btn-sm" id="dashGoTxBtn">সব দেখুন →</button>` : ""}
             </div>
             <div class="mini-list">
@@ -1321,7 +1461,7 @@
 
           <div class="card" style="margin-bottom:0;">
             <div class="card-head">
-              <h3>📋 প্রজেক্ট সারসংক্ষেপ</h3>
+              <h3>${icon("projects", 17)} প্রজেক্ট সারসংক্ষেপ</h3>
               ${allowedIds.includes("projects") ? `<button class="btn btn-outline btn-sm" id="dashGoProjBtn">সব দেখুন →</button>` : ""}
             </div>
             <div class="mini-list">
@@ -1602,7 +1742,7 @@
           <div class="card-head">
             <h3>লেনদেন তালিকা (<span id="txFilteredCount">${state.cache.transactions.length}</span>)</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" id="txPdfBtn">📄 PDF ডাউনলোড</button>
+              <button class="btn btn-outline btn-sm" id="txPdfBtn">${icon("fileDown", 15)} PDF ডাউনলোড</button>
               ${canAddTx ? `<button class="btn btn-primary btn-sm" id="addTxBtn">${canAddFullTx ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>` : ""}
             </div>
           </div>
@@ -1882,7 +2022,7 @@
         } finally {
           if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
           btn.disabled = false;
-          btn.textContent = "📄 PDF ডাউনলোড";
+          btn.innerHTML = `${icon("fileDown", 15)} PDF ডাউনলোড`;
         }
       });
     }
@@ -2057,7 +2197,7 @@
                 ${state.cache.donors.map(d => `
                   <tr>
                     <td>${esc(d.donorId)}</td>
-                    <td><strong>${esc(d.name)}</strong>${d.phone ? `<br><small style="color:var(--text-muted)">📞 ${esc(d.phone)}</small>` : ""}</td>
+                    <td><strong>${esc(d.name)}</strong>${d.phone ? `<br><small style="color:var(--text-muted)">${icon("phone", 12)} ${esc(d.phone)}</small>` : ""}</td>
                     <td>${esc(d.type)}</td>
                     <td>${fmtMoney(d.totalDonated)}</td>
                     <td><span class="badge badge-warn">${esc(d.showPublicly || "নাম প্রকাশ করুন")}</span></td>
@@ -2183,10 +2323,10 @@
           <h3>গ্রহীতা খসড়া তালিকা (${state.cache.drafts.length})</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-              <input type="checkbox" id="draftDupOnly" /> 🔍 একই পরিবার যাচাই
+              <input type="checkbox" id="draftDupOnly" /> ${icon("search", 14)} একই পরিবার যাচাই
             </label>
             ${canAddDraft ? `<button class="btn btn-primary btn-sm" id="addDraftBtn">+ নতুন গ্রহীতা</button>` : ""}
-            ${canConfirm ? `<button class="btn btn-primary btn-sm" id="confirmSelectedBtn" style="background:var(--primary-dark);">✅ নিশ্চিত করে চূড়ান্ত তালিকায় পাঠান</button>` : ""}
+            ${canConfirm ? `<button class="btn btn-primary btn-sm" id="confirmSelectedBtn" style="background:var(--primary-dark);">${icon("check", 14)} নিশ্চিত করে চূড়ান্ত তালিকায় পাঠান</button>` : ""}
           </div>
         </div>
         <div class="grid-2" style="margin-bottom:12px;">
@@ -2204,7 +2344,7 @@
           <table>
             <thead>
               <tr>
-                ${canConfirm ? "<th>✓</th>" : ""}
+                ${canConfirm ? `<th>${icon("check", 14)}</th>` : ""}
                 <th>ক্রমিক</th><th>স্ট্যাটাস</th><th>নাম ও অভিভাবক</th><th>পাড়া</th><th>ক্যাটাগরি</th><th>প্রস্তাবিত বিষয়</th>
                 ${canConfirm ? "<th>অ্যাকশন</th>" : ""}
               </tr>
@@ -2241,11 +2381,11 @@
           const badgeCls = isConf ? "badge-green" : (d.status === "অপেক্ষমাণ (Pending)" ? "badge-warn" : "badge-red");
           return `
             <tr class="${d._isDup ? "dup-row" : ""}">
-              ${canConfirm ? `<td>${!isConf ? `<input type="checkbox" class="draftCheck" value="${d.rowIndex}" ${state.cache.selectedDraftRows.includes(d.rowIndex) ? "checked" : ""} />` : "🔒"}</td>` : ""}
+              ${canConfirm ? `<td>${!isConf ? `<input type="checkbox" class="draftCheck" value="${d.rowIndex}" ${state.cache.selectedDraftRows.includes(d.rowIndex) ? "checked" : ""} />` : icon("lock", 14)}</td>` : ""}
               <td><strong>#${d.serial}</strong></td>
               <td><span class="badge ${badgeCls}">${esc(d.status)}</span></td>
               <td>
-                <strong>${esc(d.name)}</strong> ${d._isDup ? `<span class="badge badge-warn">⚠️ একই পরিবার</span>` : ""}
+                <strong>${esc(d.name)}</strong> ${d._isDup ? `<span class="badge badge-warn">${icon("alert", 12)} একই পরিবার</span>` : ""}
                 <br><small style="color:var(--text-muted)">${esc(d.fatherName)}</small>
               </td>
               <td>${esc(d.para)}</td>
@@ -2286,7 +2426,7 @@
               <div class="form-group"><label>বিতরণের বিষয় (Subject) *</label><input name="subject" id="confSubj" required placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" /></div>
               <div class="form-group"><label>প্রদান তারিখ *</label><input name="date" id="confDate" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
               <div class="form-group"><label>সহায়তার বিবরণ (Assistance Details) *</label><input name="details" id="confDet" required placeholder="যেমন: ১টি কম্বল / ৫ কেজি চাল" /></div>
-              <button class="btn btn-primary btn-block" type="submit">🚀 চূড়ান্ত তালিকায় (Distributions) পাঠান</button>
+              <button class="btn btn-primary btn-block" type="submit">${icon("rocket", 16)} চূড়ান্ত তালিকায় (Distributions) পাঠান</button>
             </form>`);
 
           $("confProjSel").addEventListener("change", (e) => {
@@ -2418,7 +2558,7 @@
           <div class="card-head">
             <h3>বিতরণ প্রজেক্ট ও পরিকল্পনা (<span id="projCountSpan">${state.cache.projects.length}</span>)</h3>
             ${canEdit ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" id="sendPushBtn">📢 পুশ নোটিফিকেশন</button>
+              <button class="btn btn-outline btn-sm" id="sendPushBtn">${icon("bell", 15)} পুশ নোটিফিকেশন</button>
               <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
             </div>` : ""}
           </div>
@@ -2454,9 +2594,9 @@
                 </div>
                 <h4 style="font-size:17px; margin-bottom:6px;">${esc(p.projectName)}</h4>
                 <div style="font-size:13px; color:var(--text-muted); display:grid; gap:4px;">
-                  <div>📅 লক্ষ্য তারিখ: <strong>${esc(p.targetDate || "-")}</strong></div>
-                  <div>💰 সম্ভাব্য বাজেট: <strong>${fmtMoney(p.estimatedBudget)}</strong></div>
-                  <div>📦 সহায়তা পরিকল্পনা: ${esc(p.planDetails || "-")}</div>
+                  <div>${icon("calendar", 14)} লক্ষ্য তারিখ: <strong>${esc(p.targetDate || "-")}</strong></div>
+                  <div>${icon("wallet", 14)} সম্ভাব্য বাজেট: <strong>${fmtMoney(p.estimatedBudget)}</strong></div>
+                  <div>${icon("package", 14)} সহায়তা পরিকল্পনা: ${esc(p.planDetails || "-")}</div>
                 </div>
               </div>
               <div>
@@ -2466,13 +2606,13 @@
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   ${isComp ? `
-                    <span class="badge badge-green" style="padding:6px 10px;">🔒 সম্পন্ন ও লকড</span>
-                    <button class="btn btn-outline btn-sm view-proj-final-btn" data-subj="${esc(p.projectName)}">👁️ চূড়ান্ত তালিকা</button>
+                    <span class="badge badge-green" style="padding:6px 10px;">${icon("lock", 13)} সম্পন্ন ও লকড</span>
+                    <button class="btn btn-outline btn-sm view-proj-final-btn" data-subj="${esc(p.projectName)}">${icon("eye", 14)} চূড়ান্ত তালিকা</button>
                   ` : (canEdit ? `
                     <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
                     ${canDelete ? `<button class="btn btn-danger btn-sm delete-proj-btn" data-pid="${esc(p.projectId)}">মুছুন</button>` : ""}
-                    ${p.status === "Active" ? `<button class="btn btn-outline btn-sm send-proj-push-btn" data-pid="${esc(p.projectId)}">📢 নোটিফিকেশন</button>` : ""}
-                    <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">🚀 চূড়ান্ত করুন (Finalize)</button>
+                    ${p.status === "Active" ? `<button class="btn btn-outline btn-sm send-proj-push-btn" data-pid="${esc(p.projectId)}">${icon("bell", 14)} নোটিফিকেশন</button>` : ""}
+                    <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">${icon("rocket", 14)} চূড়ান্ত করুন (Finalize)</button>
                   ` : `<span class="badge badge-warn">চলমান / পরিকল্পনাধীন</span>`)}
                 </div>
               </div>
@@ -2522,12 +2662,12 @@
       const p = pid ? (state.cache.projects || []).find(x => x.projectId === pid) : null;
       const defTitle = p ? `চলমান উদ্যোগ: ${p.projectName}` : "";
       const defBody = p ? (p.planDetails || "আমাদের চলমান মানবিক উদ্যোগে অনুদান দিয়ে সহযোগিতা করুন।") : "";
-      openModal("📢 অ্যাপ পুশ নোটিফিকেশন পাঠান", `
+      openModal("অ্যাপ পুশ নোটিফিকেশন পাঠান", `
         <form id="pushNotifForm">
           <div class="form-group"><label>শিরোনাম (Title) *</label><input name="title" value="${esc(defTitle)}" placeholder="যেমন: চলমান উদ্যোগ: শীতবস্ত্র বিতরণ" required /></div>
           <div class="form-group"><label>বার্তা (Message Body) *</label><textarea name="body" placeholder="অ্যাপ ব্যবহারকারীদের জন্য সংক্ষিপ্ত বার্তা লিখুন..." required>${esc(defBody)}</textarea></div>
           <div class="form-group"><label>লিংক URL (ঐচ্ছিক)</label><input name="url" value="/p/donation.html" placeholder="/p/donation.html" /></div>
-          <button class="btn btn-primary btn-block" type="submit">🚀 পুশ নোটিফিকেশন পাঠান</button>
+          <button class="btn btn-primary btn-block" type="submit">${icon("rocket", 16)} পুশ নোটিফিকেশন পাঠান</button>
         </form>`);
       $("pushNotifForm").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -2616,7 +2756,7 @@
               }).join("") : `<small style="color:var(--text-muted)">কোনো খসড়া/অপেক্ষমাণ গ্রহীতা নেই। আগে 'বিতরণ ও গ্রহীতা' ট্যাবে গ্রহীতা যোগ করুন।</small>`}
             </div>
           </div>
-          <button class="btn btn-primary btn-block" type="submit" ${pendingDrafts.length ? "" : "disabled"}>🔒 চূড়ান্ত করে Distributions-এ পাঠান ও লক করুন</button>
+          <button class="btn btn-primary btn-block" type="submit" ${pendingDrafts.length ? "" : "disabled"}>${icon("lock", 15)} চূড়ান্ত করে Distributions-এ পাঠান ও লক করুন</button>
         </form>`);
 
       $("finProjModalForm").addEventListener("submit", async (e) => {
@@ -2653,13 +2793,13 @@
           ${summary.map(s => `<div class="stat-box"><small>${esc(s.subject)}</small><strong>${s.count} জন</strong></div>`).join("")}
         </div>
         <div class="card-head">
-          <h3>চূড়ান্ত বিতরণ তালিকা (<span id="finalCountSpan">${items.length}</span>) <span class="badge badge-green">🔒 Read-Only</span></h3>
+          <h3>চূড়ান্ত বিতরণ তালিকা (<span id="finalCountSpan">${items.length}</span>) <span class="badge badge-green">${icon("lock", 12)} Read-Only</span></h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-              <input type="checkbox" id="finDupOnly" /> 🔍 একই পরিবার যাচাই
+              <input type="checkbox" id="finDupOnly" /> ${icon("search", 14)} একই পরিবার যাচাই
             </label>
-            <button class="btn btn-outline btn-sm" id="dlCsvBtn">📥 CSV ডাউনলোড</button>
-            <button class="btn btn-outline btn-sm" id="printDistBtn">🖨️ প্রিন্ট / PDF</button>
+            <button class="btn btn-outline btn-sm" id="dlCsvBtn">${icon("fileDown", 15)} CSV ডাউনলোড</button>
+            <button class="btn btn-outline btn-sm" id="printDistBtn">${icon("printer", 15)} প্রিন্ট / PDF</button>
           </div>
         </div>
         <div class="grid-2" style="margin-bottom:12px;">
@@ -2713,7 +2853,7 @@
             <td>${esc(it.subject)}</td>
             <td>${esc(it.details)}</td>
             <td>
-              <strong>${esc(it.name)}</strong> ${it._isDup ? `<span class="badge badge-warn">⚠️ একই পরিবার</span>` : ""}
+              <strong>${esc(it.name)}</strong> ${it._isDup ? `<span class="badge badge-warn">${icon("alert", 12)} একই পরিবার</span>` : ""}
               <br><small style="color:var(--text-muted)">${esc(it.fatherName)}</small>
             </td>
             <td>${esc(it.para)}</td>
@@ -2798,7 +2938,7 @@
                     <td><span class="badge ${u.status === "Active" ? "badge-green" : "badge-red"}">${esc(u.status)}</span></td>
                     <td>
                       <button class="btn btn-outline btn-sm" onclick="openUserModal('${esc(u.userId)}')">এডিট</button>
-                      <button class="btn btn-outline btn-sm" onclick="resetUserCredModal('${esc(u.userId)}')">🔑 রিসেট</button>
+                      <button class="btn btn-outline btn-sm" onclick="resetUserCredModal('${esc(u.userId)}')">${icon("key", 14)} রিসেট</button>
                       ${canDeleteUser ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.userId)}')">মুছুন</button>` : ""}
                     </td>
                   </tr>`).join("")}
@@ -2939,21 +3079,21 @@
         <div class="profile-hero">
           <label class="avatar-upload-wrap" for="photoFileInput" title="ছবি পরিবর্তন করতে ক্লিক করুন">
             <div class="avatar avatar-lg" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
-            <div class="avatar-overlay">📷<br>পরিবর্তন</div>
+            <div class="avatar-overlay">${icon("camera", 18)}<br>পরিবর্তন</div>
           </label>
           <div style="flex:1; min-width:200px;">
             <div style="font-size:22px; font-weight:700; line-height:1.2;">${esc(u.fullName)}</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">🛡️ ${esc(u.role)}</span>
-              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">🆔 ${esc(u.userId)}</span>
-              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">👥 সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("shield", 12)} ${esc(u.role)}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("idCard", 12)} ${esc(u.userId)}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("members", 12)} সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
             </div>
           </div>
         </div>
 
         <div class="grid-2" style="align-items:start;">
           <div class="card">
-            <div class="card-head"><h3>👤 প্রোফাইল ও ছবি আপডেট</h3></div>
+            <div class="card-head"><h3>${icon("user", 17)} প্রোফাইল ও ছবি আপডেট</h3></div>
             <div class="form-group">
               <label>ডিভাইস থেকে ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
               <div style="display:flex; gap:8px; align-items:center;">
@@ -2970,20 +3110,20 @@
           </div>
 
           <div class="card">
-            <div class="card-head"><h3>🔐 নিরাপত্তা ও পিন পরিবর্তন</h3></div>
+            <div class="card-head"><h3>${icon("lock", 17)} নিরাপত্তা ও পিন পরিবর্তন</h3></div>
             <form id="securityPinForm">
               <div class="form-group">
                 <label>নতুন গোপন Pin1</label>
                 <div class="pw-wrap">
                   <input id="newPin1Inp" name="newPin1" type="password" inputmode="numeric" placeholder="নতুন Pin1 লিখুন" />
-                  <button type="button" class="pw-eye" data-target="newPin1Inp" title="দেখুন/লুকান">👁️</button>
+                  <button type="button" class="pw-eye" data-target="newPin1Inp" title="দেখুন/লুকান">${icon("eye", 16)}</button>
                 </div>
               </div>
               <div class="form-group">
                 <label>নতুন Password / Pin2</label>
                 <div class="pw-wrap">
                   <input id="newPassInp" name="newPassword" type="password" placeholder="নতুন Password বা Pin2 লিখুন" />
-                  <button type="button" class="pw-eye" data-target="newPassInp" title="দেখুন/লুকান">👁️</button>
+                  <button type="button" class="pw-eye" data-target="newPassInp" title="দেখুন/লুকান">${icon("eye", 16)}</button>
                 </div>
               </div>
               <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:var(--text-muted);">
@@ -3001,7 +3141,9 @@
       el.querySelectorAll(".pw-eye").forEach(btn => {
         btn.addEventListener("click", () => {
           const inp = el.querySelector("#" + btn.dataset.target);
-          inp.type = inp.type === "password" ? "text" : "password";
+          const show = inp.type === "password";
+          inp.type = show ? "text" : "password";
+          btn.innerHTML = show ? icon("eyeOff", 16) : icon("eye", 16);
         });
       });
 
@@ -3075,6 +3217,7 @@
     }
 
     /* Init */
+    initStaticIcons();
     initTheme();
     try {
       const saved = sessionStorage.getItem(SESSION_KEY);
