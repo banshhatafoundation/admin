@@ -87,6 +87,7 @@
     .brand small { font-size: 11px; opacity: 0.85; display: block; }
     .topbar-actions { display: flex; align-items: center; gap: 8px; }
     .icon-btn {
+      position: relative;
       background: rgba(255,255,255,0.15);
       color: #fff;
       border: 1px solid rgba(255,255,255,0.22);
@@ -99,6 +100,30 @@
     }
     .icon-btn:hover { background: rgba(255,255,255,0.25); }
     .icon-btn.danger { background: var(--accent); border-color: var(--accent); }
+    .notif-badge {
+      position: absolute;
+      top: -6px; right: -6px;
+      min-width: 18px; height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+      border: 2px solid var(--primary-dark);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      pointer-events: none;
+    }
+    .nav-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent); color: #fff;
+      font-size: 10.5px; font-weight: 700; line-height: 1;
+    }
+    .nav-tab.active .nav-badge { background: #fff; color: var(--accent); }
     .bf-ico { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
     @keyframes bfSpin { to { transform: rotate(360deg); } }
     .bf-spin .bf-ico { animation: bfSpin 0.8s linear infinite; }
@@ -560,6 +585,7 @@
         box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1);
       }
       .mob-nav-btn {
+        position: relative;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 2px;
         padding: 6px 2px;
@@ -580,7 +606,99 @@
         background: var(--success-bg);
         font-weight: 700;
       }
+      .mob-nav-btn .notif-badge {
+        top: 2px; right: 12px;
+        border-color: var(--surface);
+      }
       .toast { bottom: 82px; }
+    }
+
+    /* Contact Messages Inbox */
+    .inbox-banner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; padding: 11px 14px; margin-bottom: 14px;
+      border-radius: 12px; background: var(--danger-bg);
+      border: 1px solid rgba(230, 36, 41, 0.25); color: var(--danger-fg);
+      font-size: 13.5px; font-weight: 600;
+    }
+    .inbox-list {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .inbox-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .inbox-row:last-child { border-bottom: none; }
+    .inbox-row:hover { background: var(--surface-2); }
+    .inbox-row.unread {
+      background: var(--success-bg);
+      border-left: 4px solid var(--primary);
+    }
+    .inbox-row.unread:hover { box-shadow: inset 0 0 0 999px rgba(3, 112, 83, 0.06); }
+    .inbox-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(230, 36, 41, 0.16);
+      flex-shrink: 0;
+    }
+    .inbox-dot.read {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      box-shadow: none;
+    }
+    .inbox-main { min-width: 0; }
+    .inbox-top {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      margin-bottom: 3px;
+    }
+    .inbox-sender { font-size: 14.5px; font-weight: 500; color: var(--text); }
+    .inbox-row.unread .inbox-sender { font-weight: 700; }
+    .inbox-preview {
+      font-size: 13px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .inbox-row.unread .inbox-preview { color: var(--text); font-weight: 500; }
+    .inbox-meta { text-align: right; white-space: nowrap; }
+    .inbox-time { font-size: 11.5px; color: var(--text-muted); display: block; }
+    .inbox-row.unread .inbox-time { color: var(--success-fg); font-weight: 700; }
+    .msg-detail-meta {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px; padding: 12px;
+      border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+      margin-bottom: 14px; font-size: 13px;
+    }
+    .msg-detail-meta small { display: block; font-size: 11px; color: var(--text-muted); }
+    .msg-detail-body {
+      padding: 14px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 14px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+      margin-bottom: 16px; min-height: 90px;
+    }
+    .msg-actions-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+    .msg-quick-contact { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-wa { background: #16a34a; color: #fff; text-decoration: none; }
+    .btn-wa:hover:not(:disabled) { background: #15803d; }
+    .btn-call { background: var(--primary); color: #fff; text-decoration: none; }
+    .btn-call:hover:not(:disabled) { background: var(--primary-dark); }
+    @media (max-width: 600px) {
+      .inbox-row { grid-template-columns: auto 1fr; align-items: flex-start; padding: 12px; }
+      .inbox-meta { grid-column: 2; text-align: left; margin-top: 2px; }
+      .msg-detail-meta { grid-template-columns: 1fr; }
+      .msg-actions-bar { flex-direction: column; align-items: stretch; }
+      .msg-quick-contact .btn { flex: 1; }
     }
 
     @media (max-width: 600px) {
@@ -665,6 +783,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="icon-btn hidden" id="inboxBtn" type="button" title="বার্তা ইনবক্স"></button>
       <button class="icon-btn hidden" id="refreshBtn" type="button" title="রিফ্রেশ"></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন"></button>
       <button class="icon-btn danger hidden" id="logoutBtn" type="button">লগআউট</button>
@@ -770,6 +889,8 @@
       distSubTab: "drafts",
       projFilter: "ALL",
       finalSubjectFilter: "",
+      msgFilter: "ALL",
+      unreadCount: 0,
       tabLoadSeq: 0,
       loadingCount: 0,
       silentCount: 0,
@@ -829,7 +950,10 @@
       idCard: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/>',
       pieChart: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
       barChart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
-      menu: '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>'
+      menu: '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
+      mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+      messageSquare: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
     };
 
     function icon(name, size = 16) {
@@ -838,6 +962,8 @@
     }
 
     function initStaticIcons() {
+      const iBtn = $("inboxBtn");
+      if (iBtn) iBtn.innerHTML = `${icon("mail", 15)}<span class="hide-sm">বার্তা</span><span class="notif-badge hidden" id="headerUnreadBadge">0</span>`;
       const rBtn = $("refreshBtn");
       if (rBtn) rBtn.innerHTML = `${icon("refresh", 15)}<span class="hide-sm">রিফ্রেশ</span>`;
       const lOut = $("logoutBtn");
@@ -920,6 +1046,96 @@
       });
     }
 
+    function isPrivilegedInboxRole() {
+      const r = state.session && state.session.user && state.session.user.role;
+      return r === "Owner" || r === "Admin";
+    }
+
+    function toBnDigits(v) {
+      return String(v == null ? "" : v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+    }
+
+    function toAsciiDigits(v) {
+      return String(v == null ? "" : v).replace(/[০-৯]/g, d => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+    }
+
+    function fmtBnDateTime(tsStr) {
+      const raw = String(tsStr || "").trim();
+      if (!raw) return "-";
+      const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+      if (!m) return toBnDigits(raw);
+      const months = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+      const yr = toBnDigits(m[1]);
+      const mo = months[Math.max(0, parseInt(m[2], 10) - 1)] || m[2];
+      const dy = toBnDigits(parseInt(m[3], 10));
+      if (!m[4]) return `${dy} ${mo} ${yr}`;
+      const hh24 = parseInt(m[4], 10);
+      const mm = toBnDigits(m[5]);
+      let period = "রাত";
+      if (hh24 >= 5 && hh24 < 12) period = "সকাল";
+      else if (hh24 >= 12 && hh24 < 15) period = "দুপুর";
+      else if (hh24 >= 15 && hh24 < 18) period = "বিকাল";
+      else if (hh24 >= 18 && hh24 < 20) period = "সন্ধ্যা";
+      const hh12 = hh24 % 12 === 0 ? 12 : hh24 % 12;
+      return `${dy} ${mo} ${yr}, ${period} ${toBnDigits(hh12)}:${mm}`;
+    }
+
+    function cleanMobileForTel(mobile) {
+      return toAsciiDigits(mobile).replace(/[^\d+]/g, "");
+    }
+
+    function formatBdWhatsappUrl(mobile) {
+      const digits = toAsciiDigits(mobile).replace(/\D/g, "");
+      if (!digits) return "#";
+      if (digits.startsWith("880")) return "https://wa.me/" + digits;
+      if (digits.startsWith("01")) return "https://wa.me/88" + digits;
+      if (digits.startsWith("88")) return "https://wa.me/" + digits;
+      if (/^1\d{9}$/.test(digits)) return "https://wa.me/880" + digits;
+      return "https://wa.me/88" + digits;
+    }
+
+    async function copyTextSafe(text) {
+      const str = String(text || "");
+      if (!str) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(str);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateUnreadBadge(count) {
+      const n = Math.max(0, Number(count || 0));
+      state.unreadCount = n;
+      const canSee = isPrivilegedInboxRole();
+      const inboxBtn = $("inboxBtn");
+      if (inboxBtn) inboxBtn.classList.toggle("hidden", !canSee);
+      const badge = $("headerUnreadBadge");
+      const label = n > 99 ? "99+" : String(n);
+      if (badge) {
+        badge.textContent = label;
+        badge.classList.toggle("hidden", !canSee || n <= 0);
+      }
+      document.querySelectorAll("[data-msg-badge]").forEach(el => {
+        el.textContent = label;
+        el.classList.toggle("hidden", !canSee || n <= 0);
+      });
+    }
+
     /* Theme */
     function renderThemeBtn(theme) {
       $("themeToggleBtn").innerHTML = theme === "dark"
@@ -971,6 +1187,10 @@
       state.autoRefreshTimer = setInterval(async () => {
         if (!canAutoRefreshNow()) return;
         try {
+          if (isPrivilegedInboxRole() && state.activeTab !== "dashboard" && state.activeTab !== "messages") {
+            state.silentCount++;
+            try { await refreshMeta(); } finally { state.silentCount = Math.max(0, state.silentCount - 1); }
+          }
           await loadTab(state.activeTab, { silent: true });
         } catch (e) {}
       }, 60000);
@@ -983,10 +1203,13 @@
       state.session = null;
       state.step1Pending = null;
       state.cache = {};
+      state.msgFilter = "ALL";
+      updateUnreadBadge(0);
       closeModal();
       $("moreDrawerBackdrop").classList.add("hidden");
       $("mobileBottomNav").classList.add("hidden");
       $("appSection").classList.add("hidden");
+      $("inboxBtn").classList.add("hidden");
       $("refreshBtn").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       $("loginSection").classList.remove("hidden");
@@ -1046,12 +1269,24 @@
       }
     }
 
+    async function apiPostSilent(payload) {
+      state.silentCount++;
+      try {
+        return await apiPost(payload);
+      } finally {
+        state.silentCount = Math.max(0, state.silentCount - 1);
+      }
+    }
+
     async function refreshMeta() {
       try {
         const res = await apiPost({ action: "get_admin_meta" });
         state.meta.categories = res.categories || DEFAULT_CATEGORIES;
         state.meta.members = res.members || [];
         if (res.lists) state.meta.lists = res.lists;
+        if (res.unreadCount !== undefined && isPrivilegedInboxRole()) {
+          updateUnreadBadge(res.unreadCount);
+        }
       } catch (e) {}
     }
 
@@ -1200,8 +1435,10 @@
         { id: "projects", label: `${icon("projects", 15)} প্রজেক্ট` }
       ];
       if (role === "Viewer") return baseTabs;
+      const badgeHtml = `<span class="nav-badge ${state.unreadCount > 0 ? "" : "hidden"}" data-msg-badge="1">${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>`;
       if (role === "Owner") {
         return baseTabs.concat([
+          { id: "messages", label: `${icon("mail", 15)} বার্তা ${badgeHtml}` },
           { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
           { id: "users", label: `${icon("shield", 15)} ইউজার` },
           { id: "audit", label: `${icon("audit", 15)} অডিট লগ` },
@@ -1210,6 +1447,7 @@
       }
       if (role === "Admin") {
         return baseTabs.concat([
+          { id: "messages", label: `${icon("mail", 15)} বার্তা ${badgeHtml}` },
           { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
           { id: "users", label: `${icon("shield", 15)} ইউজার` },
           { id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }
@@ -1231,12 +1469,17 @@
       $("appSection").classList.remove("hidden");
       $("refreshBtn").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
+      updateUnreadBadge(state.unreadCount);
       updateTopbarUser();
       state.activeTab = "dashboard";
       renderNav();
       await Promise.all([refreshMeta(), loadTab("dashboard")]);
       startAutoRefresh();
     }
+
+    $("inboxBtn").addEventListener("click", () => {
+      if (isPrivilegedInboxRole()) switchToTab("messages");
+    });
 
     $("refreshBtn").addEventListener("click", async () => {
       if (!state.session) return;
@@ -1262,6 +1505,7 @@
       donors:        { ico: "donors", short: "দাতা" },
       distributions: { ico: "distributions", short: "বিতরণ" },
       projects:      { ico: "projects", short: "প্রজেক্ট" },
+      messages:      { ico: "mail", short: "বার্তা" },
       settings:      { ico: "settings", short: "সেটিংস" },
       users:         { ico: "shield", short: "ইউজার" },
       audit:         { ico: "audit", short: "অডিট লগ" },
@@ -1314,9 +1558,16 @@
 
       const moreBtn = $("mobMoreBtn");
       if (moreBtn) {
+        if (isPrivilegedInboxRole()) {
+          const bLbl = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+          moreBtn.insertAdjacentHTML("beforeend", `<span class="notif-badge ${state.unreadCount > 0 ? "" : "hidden"}" data-msg-badge="1">${bLbl}</span>`);
+        }
         $("moreDrawerGrid").innerHTML = moreTabs.map(t => {
           const m = TAB_META[t.id] || { ico: "dashboard", short: t.label };
-          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 20)}</span><span>${m.short}</span></button>`;
+          const dBadge = (t.id === "messages" && isPrivilegedInboxRole())
+            ? `<span class="nav-badge ${state.unreadCount > 0 ? "" : "hidden"}" style="margin-top:2px;" data-msg-badge="1">${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>`
+            : "";
+          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 20)}</span><span>${m.short}</span>${dBadge}</button>`;
         }).join("");
         $("moreDrawerGrid").querySelectorAll("[data-tab]").forEach(btn => {
           btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
@@ -1344,6 +1595,7 @@
         else if (tab === "donors") await renderDonors(temp);
         else if (tab === "distributions") await renderDistributionsHub(temp);
         else if (tab === "projects") await renderProjectsTab(temp);
+        else if (tab === "messages") await renderMessages(temp);
         else if (tab === "settings") await renderSettings(temp);
         else if (tab === "users") await renderUsers(temp);
         else if (tab === "audit") await renderAudit(temp);
@@ -1381,7 +1633,7 @@
       const role = state.session.user.role;
       const allowedIds = getAllowedTabs(role).map(t => t.id);
 
-      const [d, rep, don, txRes, projRes, draftRes] = await Promise.all([
+      const [d, rep, don, txRes, projRes, draftRes, msgRes] = await Promise.all([
         apiGet("dashboard"),
         apiGet("reports").catch(() => ({ monthly: [] })),
         apiGet("donors").catch(() => ({ total: 0 })),
@@ -1389,8 +1641,16 @@
         apiPost({ action: "get_projects" }).catch(() => ({ projects: [] })),
         role === "Viewer"
           ? Promise.resolve({ drafts: [] })
-          : apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
+          : apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] })),
+        isPrivilegedInboxRole()
+          ? apiPost({ action: "getContactMessages" }).catch(() => null)
+          : Promise.resolve(null)
       ]);
+
+      if (msgRes && typeof msgRes.unreadCount === "number") {
+        state.cache.messages = msgRes.messages || [];
+        updateUnreadBadge(msgRes.unreadCount);
+      }
 
       const f = d.financial || {}, m = d.members || {}, c = d.counts || {}, a = d.accounts || {};
       const projects = projRes.projects || projRes.list || [];
@@ -1398,8 +1658,14 @@
       const pendingDrafts = (draftRes.drafts || []).filter(dr => dr.status !== "নিশ্চিত (Confirmed)").length;
       const recentTx = (txRes.items || []).slice(0, 5);
       const recentProjs = projects.slice(0, 5);
+      const inboxBanner = (isPrivilegedInboxRole() && state.unreadCount > 0) ? `
+        <div class="inbox-banner">
+          <span>${icon("mail", 16)} আপনার ইনবক্সে ${toBnDigits(state.unreadCount)}টি অপঠিত যোগাযোগ বার্তা রয়েছে।</span>
+          <button class="btn btn-danger btn-sm" type="button" id="dashGoInboxBtn">ইনবক্স দেখুন →</button>
+        </div>` : "";
 
       el.innerHTML = `
+        ${inboxBanner}
         <div class="stats-grid">
           <div class="stat-box"><small>বর্তমান নিট ফান্ড</small><strong>${fmtMoney(f.netFund)}</strong></div>
           <div class="stat-box"><small>মোট আয়</small><strong>${fmtMoney(f.totalIncome)}</strong></div>
@@ -1485,6 +1751,8 @@
           </div>
         </div>`;
 
+      const goInbox = el.querySelector("#dashGoInboxBtn");
+      if (goInbox) goInbox.addEventListener("click", () => switchToTab("messages"));
       const goTx = el.querySelector("#dashGoTxBtn");
       if (goTx) goTx.addEventListener("click", () => switchToTab("transactions"));
       const goProj = el.querySelector("#dashGoProjBtn");
@@ -3072,7 +3340,239 @@
         </div>`;
     }
 
-    /* 10. Full-Width Professional Profile & Security Page */
+    /* 10. Contact Messages Inbox (Owner & Admin ONLY) */
+    async function renderMessages(el) {
+      if (!isPrivilegedInboxRole()) {
+        el.innerHTML = `<div class="card"><p style="color:var(--accent); font-weight:600;">${icon("alert", 16)} অনুমতি নেই: ইনবক্স শুধুমাত্র Owner এবং Admin-এর জন্য।</p></div>`;
+        return;
+      }
+
+      const res = await apiPost({ action: "getContactMessages" });
+      const allMsgs = (res.messages || []).slice();
+      state.cache.messages = allMsgs;
+      updateUnreadBadge(res.unreadCount != null ? res.unreadCount : allMsgs.filter(m => m.status === "Unread").length);
+
+      let filterMode = state.msgFilter || "ALL";
+      let query = "";
+
+      function syncUnreadFromAll() {
+        const cnt = allMsgs.filter(m => m.status === "Unread").length;
+        updateUnreadBadge(cnt);
+        return cnt;
+      }
+
+      function typeBadgeClass(t) {
+        const s = String(t || "");
+        if (s.includes("সাহায্য") || s.includes("অভিযোগ")) return "badge-red";
+        if (s.includes("অনুদান") || s.includes("সদস্য")) return "badge-green";
+        return "badge-warn";
+      }
+
+      function buildDetailHtml(m) {
+        const isUnread = m.status === "Unread";
+        const tel = cleanMobileForTel(m.mobile);
+        const wa = formatBdWhatsappUrl(m.mobile);
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <span class="badge ${typeBadgeClass(m.type)}">${esc(m.type || "সাধারণ বার্তা")}</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="badge ${isUnread ? "badge-red" : "badge-green"}">${isUnread ? "অপঠিত" : "পঠিত"}</span>
+              <small style="color:var(--text-muted);">${esc(m.id)}</small>
+            </div>
+          </div>
+
+          <div class="msg-detail-meta">
+            <div><small>প্রেরকের নাম</small><strong>${esc(m.name || "-")}</strong></div>
+            <div><small>মোবাইল নম্বর</small><strong>${esc(m.mobile || "-")}</strong></div>
+            <div><small>বার্তার ধরন / বিষয়</small><strong>${esc(m.type || "-")}</strong></div>
+            <div><small>সময়</small><strong>${esc(fmtBnDateTime(m.timestamp))}</strong></div>
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">বিস্তারিত বার্তা:</div>
+          <div class="msg-detail-body">${esc(m.message || "")}</div>
+
+          <div class="msg-actions-bar">
+            <button type="button" class="btn btn-sm ${isUnread ? "btn-primary" : "btn-outline"}" id="msgToggleStatusBtn">
+              ${isUnread ? `${icon("check", 14)} পঠিত হিসেবে চিহ্নিত করুন` : `${icon("mail", 14)} অপঠিত হিসেবে চিহ্নিত করুন`}
+            </button>
+            <div class="msg-quick-contact">
+              <a class="btn btn-sm btn-call" href="${tel ? `tel:${esc(tel)}` : "#"}">${icon("phone", 14)} কল করুন</a>
+              <a class="btn btn-sm btn-wa" href="${esc(wa)}" ${wa === "#" ? "" : `target="_blank" rel="noopener noreferrer"`}>${icon("messageSquare", 14)} হোয়াটসঅ্যাপ</a>
+              <button type="button" class="btn btn-sm btn-outline" id="msgCopyMobileBtn">${icon("copy", 14)} নম্বর কপি</button>
+            </div>
+          </div>`;
+      }
+
+      function showDetailModal(m) {
+        openModal(`বার্তা — ${m.name || "প্রেরক"}`, buildDetailHtml(m));
+        const bodyEl = $("modalBody");
+        if (!bodyEl) return;
+
+        const copyBtn = bodyEl.querySelector("#msgCopyMobileBtn");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", async () => {
+            const ok = await copyTextSafe(m.mobile || "");
+            if (ok) {
+              copyBtn.innerHTML = `${icon("check", 14)} কপি হয়েছে!`;
+              showToast("মোবাইল নম্বর কপি হয়েছে: " + (m.mobile || ""));
+              setTimeout(() => {
+                if (document.body.contains(copyBtn)) copyBtn.innerHTML = `${icon("copy", 14)} নম্বর কপি`;
+              }, 1800);
+            } else {
+              showToast("নম্বর কপি করা যায়নি", true);
+            }
+          });
+        }
+
+        const toggleBtn = bodyEl.querySelector("#msgToggleStatusBtn");
+        if (toggleBtn) {
+          toggleBtn.addEventListener("click", async () => {
+            const nextStatus = m.status === "Unread" ? "Read" : "Unread";
+            toggleBtn.disabled = true;
+            toggleBtn.textContent = "আপডেট হচ্ছে...";
+            try {
+              if (m._pending) await m._pending.catch(() => {});
+              const uRes = await apiPostSilent({ action: "updateMessageStatus", id: m.id, status: nextStatus });
+              m.status = nextStatus;
+              if (typeof uRes.unreadCount === "number") updateUnreadBadge(uRes.unreadCount);
+              else syncUnreadFromAll();
+              renderInboxRows();
+              showDetailModal(m);
+              showToast(nextStatus === "Read" ? "বার্তাটি পঠিত হিসেবে চিহ্নিত হয়েছে" : "বার্তাটি অপঠিত হিসেবে চিহ্নিত হয়েছে");
+            } catch (err) {
+              toggleBtn.disabled = false;
+              showDetailModal(m);
+              showToast(err.message || "স্ট্যাটাস আপডেট ব্যর্থ হয়েছে", true);
+            }
+          });
+        }
+      }
+
+      function openMessageItem(id) {
+        const m = allMsgs.find(x => x.id === id);
+        if (!m) return;
+        const wasUnread = m.status === "Unread";
+        if (wasUnread) {
+          m.status = "Read";
+          syncUnreadFromAll();
+          renderInboxRows();
+          showDetailModal(m);
+          m._pending = apiPostSilent({ action: "updateMessageStatus", id: m.id, status: "Read" })
+            .then(uRes => {
+              if (uRes && typeof uRes.unreadCount === "number") updateUnreadBadge(uRes.unreadCount);
+            })
+            .catch(err => {
+              m.status = "Unread";
+              syncUnreadFromAll();
+              renderInboxRows();
+              if (!$("modalBackdrop").classList.contains("hidden") && $("modalBody").querySelector("#msgToggleStatusBtn")) {
+                showDetailModal(m);
+              }
+              showToast(err.message || "স্ট্যাটাস আপডেট ব্যর্থ হয়েছে", true);
+            })
+            .finally(() => { m._pending = null; });
+        } else {
+          showDetailModal(m);
+        }
+      }
+
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <h3>${icon("mail", 18)} যোগাযোগ বার্তা ইনবক্স</h3>
+            <span class="badge badge-warn" id="inboxSummaryBadge">অপঠিত: 0 টি</span>
+          </div>
+          <div class="sub-tabs" id="msgFilterTabs"></div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <input id="msgSearchInput" type="search" placeholder="নাম, মোবাইল নম্বর, বিষয় বা বার্তার অংশ দিয়ে খুঁজুন..." />
+          </div>
+          <div id="inboxListWrap"></div>
+        </div>`;
+
+      function renderInboxRows() {
+        const unreadCnt = allMsgs.filter(m => m.status === "Unread").length;
+        const readCnt = allMsgs.length - unreadCnt;
+        const sumBadge = el.querySelector("#inboxSummaryBadge");
+        if (sumBadge) {
+          sumBadge.className = "badge " + (unreadCnt > 0 ? "badge-red" : "badge-green");
+          sumBadge.textContent = unreadCnt > 0 ? `অপঠিত: ${unreadCnt} টি` : "সব বার্তা পঠিত";
+        }
+
+        const tabsEl = el.querySelector("#msgFilterTabs");
+        tabsEl.innerHTML = `
+          <button class="sub-tab ${filterMode === "ALL" ? "active" : ""}" data-filter="ALL">সকল (${allMsgs.length})</button>
+          <button class="sub-tab ${filterMode === "Unread" ? "active" : ""}" data-filter="Unread">অপঠিত (${unreadCnt})</button>
+          <button class="sub-tab ${filterMode === "Read" ? "active" : ""}" data-filter="Read">পঠিত (${readCnt})</button>`;
+        tabsEl.querySelectorAll("[data-filter]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            filterMode = btn.dataset.filter;
+            state.msgFilter = filterMode;
+            renderInboxRows();
+          });
+        });
+
+        const q = query.trim().toLowerCase();
+        const filtered = allMsgs.filter(m => {
+          if (filterMode === "Unread" && m.status !== "Unread") return false;
+          if (filterMode === "Read" && m.status !== "Read") return false;
+          if (q) {
+            const hay = `${m.id} ${m.name} ${m.mobile} ${m.type} ${m.message}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const wrap = el.querySelector("#inboxListWrap");
+        if (!filtered.length) {
+          wrap.innerHTML = `<div style="text-align:center; padding:28px 14px; color:var(--text-muted); border:1px dashed var(--border); border-radius:12px;">কোনো বার্তা পাওয়া যায়নি।</div>`;
+          return;
+        }
+
+        wrap.innerHTML = `
+          <div class="inbox-list">
+            ${filtered.map(m => {
+              const isUnread = m.status === "Unread";
+              const rawPreview = String(m.message || "").replace(/\s+/g, " ").trim();
+              const preview = rawPreview.length > 100 ? rawPreview.slice(0, 100) + "..." : rawPreview;
+              return `
+                <div class="inbox-row ${isUnread ? "unread" : ""}" data-msg-id="${esc(m.id)}" tabindex="0" role="button">
+                  <span class="inbox-dot ${isUnread ? "" : "read"}" title="${isUnread ? "অপঠিত" : "পঠিত"}"></span>
+                  <div class="inbox-main">
+                    <div class="inbox-top">
+                      <span class="inbox-sender">${esc(m.name || "নামহীন")}</span>
+                      <span class="badge ${typeBadgeClass(m.type)}">${esc(m.type || "সাধারণ")}</span>
+                      <small style="color:var(--text-muted);">${esc(m.mobile || "")}</small>
+                    </div>
+                    <div class="inbox-preview">${esc(preview || "(বার্তা নেই)")}</div>
+                  </div>
+                  <div class="inbox-meta">
+                    <span class="inbox-time">${esc(fmtBnDateTime(m.timestamp))}</span>
+                    <span class="badge ${isUnread ? "badge-red" : "badge-green"}" style="margin-top:3px;">${isUnread ? "অপঠিত" : "পঠিত"}</span>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>`;
+
+        wrap.querySelectorAll(".inbox-row").forEach(row => {
+          row.addEventListener("click", () => openMessageItem(row.dataset.msgId));
+          row.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openMessageItem(row.dataset.msgId);
+            }
+          });
+        });
+      }
+
+      el.querySelector("#msgSearchInput").addEventListener("input", (e) => {
+        query = e.target.value;
+        renderInboxRows();
+      });
+
+      renderInboxRows();
+    }
+
+    /* 11. Full-Width Professional Profile & Security Page */
     function renderProfile(el) {
       const u = state.session.user;
       el.innerHTML = `
