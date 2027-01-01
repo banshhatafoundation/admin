@@ -164,12 +164,13 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
+      transition: background 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease, opacity 0.15s ease;
     }
-    .btn:active { transform: scale(0.98); }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(2, 75, 55, 0.14); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
     .btn-danger { background: var(--accent); color: #fff; }
     .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
@@ -185,7 +186,7 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding-bottom: 8px;
+      padding: 4px 2px 10px;
       margin-bottom: 14px;
       scrollbar-width: thin;
     }
@@ -200,11 +201,18 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    .nav-tab:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(3, 112, 83, 0.14);
+      border-color: var(--primary);
     }
     .nav-tab.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
+      box-shadow: 0 4px 14px rgba(3, 112, 83, 0.25);
     }
 
     .sub-tabs {
@@ -225,7 +233,9 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
     }
+    .sub-tab:hover { transform: translateY(-1px); border-color: var(--primary); }
     .sub-tab.active {
       background: var(--primary-dark);
       color: #fff;
@@ -240,6 +250,7 @@
       padding: 16px;
       box-shadow: var(--shadow);
       margin-bottom: 16px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .card-head {
       display: flex;
@@ -264,6 +275,11 @@
       padding: 14px;
       box-shadow: var(--shadow);
       border-left: 4px solid var(--primary);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .stat-box:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(2, 75, 55, 0.12);
     }
     .stat-box.red { border-left-color: var(--accent); }
     .stat-box small { color: var(--text-muted); font-size: 12px; display: block; }
@@ -275,7 +291,49 @@
       gap: 12px;
     }
 
-    /* Profile Avatar */
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .project-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .project-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--primary);
+      box-shadow: 0 10px 24px rgba(3, 112, 83, 0.14);
+    }
+
+    /* Profile Hero & Avatar */
+    .profile-hero {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      box-shadow: 0 8px 24px rgba(2, 75, 55, 0.22);
+    }
+    .avatar-upload-wrap {
+      position: relative;
+      width: 88px; height: 88px;
+      border-radius: 50%;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
     .avatar {
       width: 68px; height: 68px; border-radius: 50%;
       background: var(--success-bg); color: var(--success-fg);
@@ -285,7 +343,32 @@
       overflow: hidden;
       flex-shrink: 0;
     }
+    .avatar-lg {
+      width: 88px; height: 88px;
+      border: 3px solid rgba(255,255,255,0.8);
+      font-size: 32px;
+    }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-overlay {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.48);
+      color: #fff;
+      display: grid; place-items: center;
+      font-size: 11px; font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      text-align: center;
+    }
+    .avatar-upload-wrap:hover .avatar-overlay { opacity: 1; }
+
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 42px; }
+    .pw-eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; font-size: 15px; color: var(--text-muted);
+      padding: 4px;
+    }
 
     /* Table */
     .table-wrap { overflow-x: auto; }
@@ -296,6 +379,8 @@
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
+    tbody tr { transition: background 0.15s ease; }
+    tbody tr:hover { background: var(--surface-2); }
     th { font-weight: 700; color: var(--text-muted); background: var(--surface-2); white-space: nowrap; }
     .badge {
       display: inline-block;
@@ -307,6 +392,11 @@
     .badge-green { background: var(--success-bg); color: var(--success-fg); }
     .badge-red { background: var(--danger-bg); color: var(--danger-fg); }
     .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+    .modal { animation: fadeSlideUp 0.2s ease; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
 
     /* Modal */
     .modal-backdrop {
@@ -477,6 +567,8 @@
       session: null,
       activeTab: "dashboard",
       distSubTab: "drafts",
+      projFilter: "ALL",
+      finalSubjectFilter: "",
       tabLoadSeq: 0,
       loadingCount: 0,
       step1Pending: null,
@@ -748,7 +840,10 @@
           { id: "donors", label: "🤝 দাতা" }
         );
       }
-      tabs.push({ id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" });
+      tabs.push(
+        { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" },
+        { id: "projects", label: "📋 প্রজেক্ট" }
+      );
       if (role === "Owner") {
         tabs.push(
           { id: "settings", label: "⚙️ সেটিংস" },
@@ -802,6 +897,7 @@
         else if (tab === "committee") await renderCommittee(temp);
         else if (tab === "donors") await renderDonors(temp);
         else if (tab === "distributions") await renderDistributionsHub(temp);
+        else if (tab === "projects") await renderProjectsTab(temp);
         else if (tab === "settings") await renderSettings(temp);
         else if (tab === "users") await renderUsers(temp);
         else if (tab === "audit") await renderAudit(temp);
@@ -1317,18 +1413,15 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 6. Real Distribution_Draft, Projects & Locked Distributions Sync */
+    /* 6. Real Distribution_Draft & Locked Distributions Sync */
     async function renderDistributionsHub(el) {
-      const canManageProjects = ["Owner", "Admin"].includes(state.session.user.role);
-      if (!canManageProjects && state.distSubTab === "projects") state.distSubTab = "drafts";
-      if (!["drafts", "projects", "final"].includes(state.distSubTab)) state.distSubTab = "drafts";
+      if (!["drafts", "final"].includes(state.distSubTab)) state.distSubTab = "drafts";
 
       el.innerHTML = `
         <div class="card">
           <div class="sub-tabs">
             <button class="sub-tab ${state.distSubTab === "drafts" ? "active" : ""}" data-sub="drafts">১. গ্রহীতা খসড়া ও যাচাই-বাছাই</button>
-            ${canManageProjects ? `<button class="sub-tab ${state.distSubTab === "projects" ? "active" : ""}" data-sub="projects">২. প্রজেক্ট (Projects)</button>` : ""}
-            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">${canManageProjects ? "৩." : "২."} চূড়ান্ত বিতরণ (Locked)</button>
+            <button class="sub-tab ${state.distSubTab === "final" ? "active" : ""}" data-sub="final">২. চূড়ান্ত বিতরণ (Locked)</button>
           </div>
           <div id="distSubContent">লোড হচ্ছে...</div>
         </div>`;
@@ -1342,7 +1435,6 @@
 
       const subEl = el.querySelector("#distSubContent");
       if (state.distSubTab === "drafts") await renderDraftsSub(subEl);
-      else if (state.distSubTab === "projects") await renderProjectsSub(subEl);
       else await renderFinalDistSub(subEl);
     }
 
@@ -1351,10 +1443,10 @@
       const canConfirm = (role === "Owner" || role === "Admin");
       const [res, projRes] = await Promise.all([
         apiPost({ action: "get_distribution_drafts" }),
-        canConfirm ? apiPost({ action: "manage_projects", subAction: "list" }) : Promise.resolve({ list: [] })
+        apiPost({ action: "get_projects" })
       ]);
       state.cache.drafts = res.drafts || [];
-      state.cache.projects = projRes.list || [];
+      state.cache.projects = projRes.projects || projRes.list || [];
       if (!state.cache.selectedDraftRows) state.cache.selectedDraftRows = [];
 
       const dupFlags = findSameFamilyIndices(state.cache.drafts);
@@ -1462,10 +1554,10 @@
           openModal("চূড়ান্ত বিতরণ নিশ্চিতকরণ (" + sel.length + " জন)", `
             <form id="confirmDraftForm">
               <div class="form-group">
-                <label>সক্রিয় প্রজেক্ট নির্বাচন করুন (Active / Pending)</label>
+                <label>চলমান/খসড়া প্রজেক্ট নির্বাচন করুন (Draft / Active)</label>
                 <select name="projectId" id="confProjSel">
                   <option value="">-- কাস্টম বিষয় লিখুন --</option>
-                  ${activeProjects.map(p => `<option value="${esc(p.projectId)}" data-name="${esc(p.projectName)}" data-date="${esc(p.date)}" data-det="${esc(p.defaultAidDetails)}">${esc(p.projectId)} — ${esc(p.projectName)} (${esc(p.status)})</option>`).join("")}
+                  ${activeProjects.map(p => `<option value="${esc(p.projectId)}" data-name="${esc(p.projectName)}" data-date="${esc(p.targetDate)}" data-det="${esc(p.planDetails)}">${esc(p.projectId)} — ${esc(p.projectName)} (${esc(p.status)})</option>`).join("")}
                 </select>
               </div>
               <div class="form-group"><label>বিতরণের বিষয় (Subject) *</label><input name="subject" id="confSubj" required placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" /></div>
@@ -1543,7 +1635,10 @@
             <div class="form-group"><label>রেফারেন্স সদস্য</label>
               <select name="refMemberId">${memberOptionsHtml(ex?.refMemberId || "", true)}</select>
             </div>
-            <div class="form-group"><label>প্রস্তাবিত বিতরণের বিষয়</label><input name="proposedSubject" value="${esc(ex?.proposedSubject || "")}" placeholder="যেমন: শীতবস্ত্র ২০২৭" /></div>
+            <div class="form-group"><label>প্রস্তাবিত বিতরণের বিষয়</label>
+              <input name="proposedSubject" list="projNamesDatalist" value="${esc(ex?.proposedSubject || "")}" placeholder="যেমন: শীতবস্ত্র ২০২৭" />
+              <datalist id="projNamesDatalist">${(state.cache.projects || []).filter(p => p.status !== "Completed").map(p => `<option value="${esc(p.projectName)}"></option>`).join("")}</datalist>
+            </div>
             <div class="form-group"><label>যোগাযোগ নম্বর (Private)</label><input name="phone" value="${esc(ex?.phone || "")}" placeholder="01XXXXXXXXX" /></div>
           </div>
           ${isPrivileged ? `<div class="form-group"><label>অভ্যন্তরীণ মন্তব্য (Private)</label><input name="note" value="${esc(ex?.note || "")}" /></div>` : ""}
@@ -1583,55 +1678,112 @@
       });
     };
 
-    async function renderProjectsSub(el) {
-      const res = await apiPost({ action: "manage_projects", subAction: "list" });
-      state.cache.projects = res.list || [];
+    /* 6B. Dedicated Top-Level Projects Tab */
+    async function renderProjectsTab(el) {
+      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
+      const [res, draftRes] = await Promise.all([
+        apiPost({ action: "get_projects" }),
+        canEdit ? apiPost({ action: "get_distribution_drafts" }) : Promise.resolve({ drafts: [] })
+      ]);
+      state.cache.projects = res.projects || res.list || [];
+      state.cache.drafts = draftRes.drafts || [];
+
       el.innerHTML = `
-        <div class="card-head">
-          <h3>বিতরণ প্রজেক্টসমূহ (${state.cache.projects.length})</h3>
-          <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
+        <div class="card">
+          <div class="card-head">
+            <h3>বিতরণ প্রজেক্ট ও পরিকল্পনা (<span id="projCountSpan">${state.cache.projects.length}</span>)</h3>
+            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>` : ""}
+          </div>
+          <div class="sub-tabs" id="projFilterPills" style="border-bottom:none; margin-bottom:10px; padding-bottom:0;">
+            <button class="sub-tab ${state.projFilter === "ALL" ? "active" : ""}" data-f="ALL">সকল (${state.cache.projects.length})</button>
+            <button class="sub-tab ${state.projFilter === "Draft" ? "active" : ""}" data-f="Draft">খসড়া (Draft)</button>
+            <button class="sub-tab ${state.projFilter === "Active" ? "active" : ""}" data-f="Active">চলমান (Active)</button>
+            <button class="sub-tab ${state.projFilter === "Completed" ? "active" : ""}" data-f="Completed">সম্পন্ন (Completed)</button>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>আইডি</th><th>প্রজেক্টের নাম</th><th>তারিখ</th><th>বাজেট / বিবরণ</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
-            <tbody>
-              ${state.cache.projects.map(p => {
-                const isComp = p.status === "Completed";
-                const bCls = isComp ? "badge-green" : (p.status === "Active" ? "badge-warn" : "badge-red");
-                return `
-                  <tr>
-                    <td><strong>${esc(p.projectId)}</strong></td>
-                    <td>${esc(p.projectName)}</td>
-                    <td>${esc(p.date)}</td>
-                    <td>${esc(p.defaultAidDetails || "-")}</td>
-                    <td><span class="badge ${bCls}">${esc(p.status)}</span></td>
-                    <td>
-                      ${isComp ? `<span class="badge badge-green">🔒 লকড (Completed)</span>` : `
-                        <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
-                        <button class="btn btn-primary btn-sm" onclick="markProjectCompleted('${esc(p.projectId)}')">✅ বিতরণ শেষ</button>
-                      `}
-                    </td>
-                  </tr>`;
-              }).join("")}
-            </tbody>
-          </table>
-        </div>`;
-      el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
+        <div class="project-grid" id="projectsGrid"></div>`;
+
+      const grid = el.querySelector("#projectsGrid");
+      const countSpan = el.querySelector("#projCountSpan");
+
+      function drawProjects() {
+        const list = state.cache.projects.filter(p => state.projFilter === "ALL" || p.status === state.projFilter);
+        countSpan.textContent = list.length;
+        if (!list.length) {
+          grid.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--text-muted); padding:28px;">এই ফিল্টারে কোনো প্রজেক্ট পাওয়া যায়নি।</div>`;
+          return;
+        }
+        grid.innerHTML = list.map(p => {
+          const isComp = p.status === "Completed";
+          const bCls = isComp ? "badge-green" : (p.status === "Active" ? "badge-warn" : "badge-red");
+          const stLabel = isComp ? "সম্পন্ন (Completed)" : (p.status === "Active" ? "চলমান (Active)" : "খসড়া (Draft)");
+          return `
+            <div class="project-card">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                  <span class="badge badge-green">${esc(p.projectId)}</span>
+                  <span class="badge ${bCls}">${stLabel}</span>
+                </div>
+                <h4 style="font-size:17px; margin-bottom:6px;">${esc(p.projectName)}</h4>
+                <div style="font-size:13px; color:var(--text-muted); display:grid; gap:4px;">
+                  <div>📅 লক্ষ্য তারিখ: <strong>${esc(p.targetDate || "-")}</strong></div>
+                  <div>💰 সম্ভাব্য বাজেট: <strong>${fmtMoney(p.estimatedBudget)}</strong></div>
+                  <div>📦 সহায়তা পরিকল্পনা: ${esc(p.planDetails || "-")}</div>
+                </div>
+              </div>
+              <div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                  <span class="badge badge-warn">খসড়া/অপেক্ষমাণ: ${p.draftCount || 0} জন</span>
+                  <span class="badge badge-green">চূড়ান্ত বিতরণ: ${p.finalCount || 0} জন</span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${isComp ? `
+                    <span class="badge badge-green" style="padding:6px 10px;">🔒 সম্পন্ন ও লকড</span>
+                    <button class="btn btn-outline btn-sm" onclick="viewProjectFinal('${esc(p.projectName)}')">👁️ চূড়ান্ত তালিকা</button>
+                  ` : (canEdit ? `
+                    <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
+                    <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">🚀 চূড়ান্ত করুন (Finalize)</button>
+                  ` : `<span class="badge badge-warn">চলমান / পরিকল্পনাধীন</span>`)}
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      drawProjects();
+      el.querySelectorAll("#projFilterPills .sub-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.projFilter = btn.dataset.f;
+          el.querySelectorAll("#projFilterPills .sub-tab").forEach(x => x.classList.toggle("active", x === btn));
+          drawProjects();
+        });
+      });
+      if (canEdit) el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
     }
+
+    window.viewProjectFinal = (projName) => {
+      state.finalSubjectFilter = projName;
+      state.activeTab = "distributions";
+      state.distSubTab = "final";
+      renderNav();
+      loadTab("distributions");
+    };
 
     window.openProjectModal = (pid) => {
       const ex = pid ? state.cache.projects.find(p => p.projectId === pid) : null;
       const isEdit = !!ex;
-      openModal(isEdit ? "প্রজেক্ট আপডেট (" + ex.projectId + ")" : "নতুন বিতরণ প্রজেক্ট", `
+      openModal(isEdit ? "প্রজেক্ট আপডেট (" + ex.projectId + ")" : "নতুন বিতরণ প্রজেক্ট / পরিকল্পনা", `
         <form id="projForm">
           <div class="form-group"><label>প্রজেক্টের নাম *</label><input name="projectName" value="${esc(ex?.projectName || "")}" placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" required /></div>
-          <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${esc(ex?.date || new Date().toISOString().slice(0, 10))}" required /></div>
-          <div class="form-group"><label>বাজেট / সহায়তা বিবরণ</label><input name="defaultAidDetails" value="${esc(ex?.defaultAidDetails || "")}" placeholder="যেমন: ১টি কম্বল (বাজেট ৫০,০০০৳)" /></div>
+          <div class="grid-2">
+            <div class="form-group"><label>লক্ষ্য তারিখ *</label><input name="targetDate" type="date" value="${esc(ex?.targetDate || new Date().toISOString().slice(0, 10))}" required /></div>
+            <div class="form-group"><label>সম্ভাব্য বাজেট (৳)</label><input name="estimatedBudget" type="number" min="0" value="${esc(ex?.estimatedBudget || 0)}" /></div>
+          </div>
+          <div class="form-group"><label>পরিকল্পনা / সহায়তার বিবরণ</label><textarea name="planDetails" placeholder="যেমন: প্রতি পরিবারে ১টি কম্বল">${esc(ex?.planDetails || "")}</textarea></div>
           <div class="form-group"><label>স্ট্যাটাস</label>
             <select name="status">
-              <option value="Active" ${(ex?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
-              <option value="Pending" ${ex?.status === "Pending" ? "selected" : ""}>Pending</option>
-              ${isEdit ? `<option value="Completed">Completed (বিতরণ শেষ)</option>` : ""}
+              <option value="Draft" ${ex?.status === "Draft" ? "selected" : ""}>খসড়া / ভবিষ্যৎ পরিকল্পনা (Draft)</option>
+              <option value="Active" ${(ex?.status || "Active") === "Active" ? "selected" : ""}>চলমান (Active)</option>
             </select>
           </div>
           <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "প্রজেক্ট তৈরি করুন"}</button>
@@ -1640,21 +1792,67 @@
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          const res = await apiPost({ action: "manage_projects", subAction: isEdit ? "edit" : "add", projectId: ex?.projectId, data: fd });
+          const res = await apiPost({
+            action: isEdit ? "update_project" : "add_project",
+            projectId: ex?.projectId,
+            data: fd
+          });
           showToast(res.message || "প্রজেক্ট সংরক্ষিত হয়েছে");
           closeModal();
-          loadTab("distributions");
+          loadTab("projects");
         } catch (err) { showToast(err.message, true); }
       });
     };
 
-    window.markProjectCompleted = async (pid) => {
-      if (!confirm(pid + " প্রজেক্টটি 'Completed (বিতরণ শেষ)' হিসেবে লক করতে চান? এরপর এতে আর কোনো গ্রহীতা যুক্ত করা যাবে না।")) return;
-      try {
-        await apiPost({ action: "manage_projects", subAction: "edit", projectId: pid, data: { status: "Completed" } });
-        showToast("প্রজেক্টটি Completed হিসেবে লক করা হয়েছে");
-        loadTab("distributions");
-      } catch (err) { showToast(err.message, true); }
+    window.openFinalizeProjectModal = (pid) => {
+      const p = state.cache.projects.find(x => x.projectId === pid);
+      if (!p) return;
+      const pendingDrafts = (state.cache.drafts || []).filter(d => d.status !== "নিশ্চিত (Confirmed)");
+      const preMatched = pendingDrafts.filter(d => {
+        const ps = (d.proposedSubject || "").toLowerCase();
+        return ps === p.projectName.toLowerCase() || ps === p.projectId.toLowerCase();
+      });
+
+      openModal("প্রজেক্ট চূড়ান্ত করুন (Finalize) — " + p.projectName, `
+        <form id="finProjModalForm">
+          <div class="grid-2">
+            <div class="form-group"><label>বিতরণের তারিখ *</label><input name="date" type="date" value="${esc(p.targetDate || new Date().toISOString().slice(0, 10))}" required /></div>
+            <div class="form-group"><label>সহায়তার বিবরণ *</label><input name="details" value="${esc(p.planDetails || "")}" placeholder="যেমন: ১টি কম্বল" required /></div>
+          </div>
+          <div class="form-group">
+            <label>গ্রহীতা নির্বাচন করুন (${preMatched.length} জন এই প্রজেক্টে ট্যাগকৃত)</label>
+            <div style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:9px; padding:8px; background:var(--surface-2);">
+              ${pendingDrafts.length ? pendingDrafts.map(d => {
+                const isMatch = preMatched.some(m => m.rowIndex === d.rowIndex);
+                return `
+                  <label style="display:flex; align-items:center; gap:8px; padding:5px 4px; border-bottom:1px solid var(--border); font-weight:400; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" class="finProjDraftCb" value="${d.rowIndex}" ${isMatch ? "checked" : ""} />
+                    <span><strong>#${d.serial} ${esc(d.name)}</strong> (${esc(d.para || "-")}) ${d.proposedSubject ? `<small style="color:var(--text-muted)">[${esc(d.proposedSubject)}]</small>` : ""}</span>
+                  </label>`;
+              }).join("") : `<small style="color:var(--text-muted)">কোনো খসড়া/অপেক্ষমাণ গ্রহীতা নেই। আগে 'বিতরণ ও গ্রহীতা' ট্যাবে গ্রহীতা যোগ করুন।</small>`}
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" ${pendingDrafts.length ? "" : "disabled"}>🔒 চূড়ান্ত করে Distributions-এ পাঠান ও লক করুন</button>
+        </form>`);
+
+      $("finProjModalForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const rowIndices = Array.from(document.querySelectorAll(".finProjDraftCb:checked")).map(x => parseInt(x.value, 10));
+        if (!rowIndices.length) return showToast("কমপক্ষে একজন গ্রহীতা সিলেক্ট করুন", true);
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          const res = await apiPost({
+            action: "finalize_project",
+            projectId: p.projectId,
+            date: fd.date,
+            details: fd.details,
+            rowIndices: rowIndices
+          });
+          showToast(res.message || "প্রজেক্ট চূড়ান্ত হয়েছে!");
+          closeModal();
+          loadTab("projects");
+        } catch (err) { showToast(err.message, true); }
+      });
     };
 
     async function renderFinalDistSub(el) {
@@ -1700,6 +1898,11 @@
       const paraEl = el.querySelector("#finParaF");
       const yearEl = el.querySelector("#finYearF");
       const dupEl = el.querySelector("#finDupOnly");
+
+      if (state.finalSubjectFilter) {
+        subjEl.value = state.finalSubjectFilter;
+        state.finalSubjectFilter = "";
+      }
 
       let currentFiltered = items;
       function drawFinal() {
@@ -1916,50 +2119,78 @@
         </div>`;
     }
 
-    /* 10. Rich Profile & Photo Upload (All Roles) */
+    /* 10. Full-Width Professional Profile & Security Page */
     function renderProfile(el) {
       const u = state.session.user;
       el.innerHTML = `
-        <div class="card" style="max-width:620px;">
-          <div class="card-head">
-            <h3>আমার প্রোফাইল ও নিরাপত্তা</h3>
-            <span class="badge badge-green">${esc(u.role)}</span>
+        <div class="profile-hero">
+          <label class="avatar-upload-wrap" for="photoFileInput" title="ছবি পরিবর্তন করতে ক্লিক করুন">
+            <div class="avatar avatar-lg" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
+            <div class="avatar-overlay">📷<br>পরিবর্তন</div>
+          </label>
+          <div style="flex:1; min-width:200px;">
+            <div style="font-size:22px; font-weight:700; line-height:1.2;">${esc(u.fullName)}</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">🛡️ ${esc(u.role)}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">🆔 ${esc(u.userId)}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">👥 সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:14px; margin-bottom:18px; padding:14px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
-            <div class="avatar" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
-            <div>
-              <div style="font-weight:700; font-size:16px;">${esc(u.fullName)}</div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
-                <span class="badge badge-green">ID: ${esc(u.userId)}</span>
-                <span class="badge badge-warn">সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
+        </div>
+
+        <div class="grid-2" style="align-items:start;">
+          <div class="card">
+            <div class="card-head"><h3>👤 প্রোফাইল ও ছবি আপডেট</h3></div>
+            <div class="form-group">
+              <label>ডিভাইস থেকে ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input id="photoFileInput" type="file" accept="image/*" />
+                <button class="btn btn-primary btn-sm" id="uploadPhotoBtn" type="button">আপলোড</button>
               </div>
             </div>
-          </div>
-
-          <div class="form-group">
-            <label>প্রোফাইল ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <input id="photoFileInput" type="file" accept="image/*" />
-              <button class="btn btn-outline btn-sm" id="uploadPhotoBtn" type="button">আপলোড</button>
-            </div>
-          </div>
-
-          <form id="credForm">
-            <div class="grid-2">
-              <div class="form-group"><label>পুরো নাম</label><input name="fullName" value="${esc(u.fullName)}" required /></div>
+            <form id="profileInfoForm">
+              <div class="form-group"><label>পুরো নাম *</label><input name="fullName" value="${esc(u.fullName)}" required /></div>
               <div class="form-group"><label>সদস্য আইডি</label><select name="memberId">${memberOptionsHtml(u.memberId || "", true)}</select></div>
-            </div>
-            <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
-            <div style="border-top:1px solid var(--border); margin:14px 0 12px; padding-top:12px;">
-              <small style="color:var(--text-muted); font-weight:600; display:block; margin-bottom:8px;">🔒 নিরাপত্তা পিন ও পাসওয়ার্ড পরিবর্তন (ঐচ্ছিক)</small>
-              <div class="grid-2">
-                <div class="form-group"><label>নতুন Pin1</label><input name="newPin1" type="password" inputmode="numeric" placeholder="পরিবর্তন করতে চাইলে" /></div>
-                <div class="form-group"><label>নতুন Password / Pin2</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে" /></div>
+              <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
+              <button class="btn btn-primary btn-block" type="submit">প্রোফাইল তথ্য সংরক্ষণ করুন</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>🔐 নিরাপত্তা ও পিন পরিবর্তন</h3></div>
+            <form id="securityPinForm">
+              <div class="form-group">
+                <label>নতুন গোপন Pin1</label>
+                <div class="pw-wrap">
+                  <input id="newPin1Inp" name="newPin1" type="password" inputmode="numeric" placeholder="নতুন Pin1 লিখুন" />
+                  <button type="button" class="pw-eye" data-target="newPin1Inp" title="দেখুন/লুকান">👁️</button>
+                </div>
               </div>
-            </div>
-            <button class="btn btn-primary" type="submit">প্রোফাইল ও নিরাপত্তা আপডেট করুন</button>
-          </form>
+              <div class="form-group">
+                <label>নতুন Password / Pin2</label>
+                <div class="pw-wrap">
+                  <input id="newPassInp" name="newPassword" type="password" placeholder="নতুন Password বা Pin2 লিখুন" />
+                  <button type="button" class="pw-eye" data-target="newPassInp" title="দেখুন/লুকান">👁️</button>
+                </div>
+              </div>
+              <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:var(--text-muted);">
+                <strong>নিরাপত্তা পরামর্শ:</strong>
+                <ul style="padding-left:18px; margin-top:4px;">
+                  <li>আপনার Pin1 অন্য কারো পিনের সাথে না মেলা উচিত এবং গোপন রাখুন।</li>
+                  <li>Password / Pin2 শক্তিশালী রাখুন—সার্ভারে সব পিন ও পাসওয়ার্ড SHA-256 হ্যাশ হিসেবে সংরক্ষিত থাকে।</li>
+                </ul>
+              </div>
+              <button class="btn btn-primary btn-block" type="submit">পিন ও পাসওয়ার্ড আপডেট করুন</button>
+            </form>
+          </div>
         </div>`;
+
+      el.querySelectorAll(".pw-eye").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const inp = el.querySelector("#" + btn.dataset.target);
+          inp.type = inp.type === "password" ? "text" : "password";
+        });
+      });
 
       const photoBtn = el.querySelector("#uploadPhotoBtn");
       const photoFile = el.querySelector("#photoFileInput");
@@ -1996,7 +2227,7 @@
         reader.readAsDataURL(file);
       });
 
-      el.querySelector("#credForm").addEventListener("submit", async (e) => {
+      el.querySelector("#profileInfoForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
@@ -2004,15 +2235,28 @@
             action: "update_own_credentials",
             fullName: fd.fullName,
             memberId: fd.memberId,
-            photoUrl: fd.photoUrl,
-            newPin1: fd.newPin1,
-            newPassword: fd.newPassword
+            photoUrl: fd.photoUrl
           });
           state.session.user = res.user;
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
           updateTopbarUser();
-          showToast("প্রোফাইল ও নিরাপত্তা তথ্য আপডেট হয়েছে");
+          showToast("প্রোফাইল তথ্য আপডেট হয়েছে");
           loadTab("profile");
+        } catch (err) { showToast(err.message, true); }
+      });
+
+      el.querySelector("#securityPinForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        if (!fd.newPin1 && !fd.newPassword) return showToast("কমপক্ষে একটি নতুন পিন বা পাসওয়ার্ড লিখুন", true);
+        try {
+          await apiPost({
+            action: "update_own_credentials",
+            newPin1: fd.newPin1,
+            newPassword: fd.newPassword
+          });
+          showToast("পিন ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে");
+          e.target.reset();
         } catch (err) { showToast(err.message, true); }
       });
     }
