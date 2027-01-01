@@ -72,12 +72,14 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 36px; height: 36px; border-radius: 10px;
+      width: 38px; height: 38px; border-radius: 10px;
       background: rgba(255,255,255,0.16);
       display: grid; place-items: center;
       font-weight: 700; font-size: 18px;
       border: 1px solid rgba(255,255,255,0.25);
+      overflow: hidden;
     }
+    .brand-logo img { width: 100%; height: 100%; object-fit: cover; }
     .brand h1 { font-size: 16px; font-weight: 700; line-height: 1.2; }
     .brand small { font-size: 11px; opacity: 0.85; display: block; }
     .topbar-actions { display: flex; align-items: center; gap: 8px; }
@@ -126,7 +128,7 @@
     .login-card p.sub { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; }
 
     /* Forms & Inputs */
-    .form-group { margin-bottom: 14px; }
+    .form-group { margin-bottom: 13px; }
     .form-group label {
       display: block;
       font-size: 13px;
@@ -147,6 +149,7 @@
       transition: border-color 0.15s;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    input[type="checkbox"] { width: auto; accent-color: var(--primary); }
     textarea { resize: vertical; min-height: 70px; }
 
     .btn {
@@ -204,6 +207,31 @@
       border-color: var(--primary);
     }
 
+    .sub-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .sub-tab {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sub-tab.active {
+      background: var(--primary-dark);
+      color: #fff;
+      border-color: var(--primary-dark);
+    }
+
     /* Cards & Grids */
     .card {
       background: var(--surface);
@@ -243,9 +271,21 @@
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
     }
+
+    /* Profile Avatar */
+    .avatar {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: var(--success-bg); color: var(--success-fg);
+      display: grid; place-items: center;
+      font-size: 26px; font-weight: 700;
+      border: 2px solid var(--primary);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
     /* Table */
     .table-wrap { overflow-x: auto; }
@@ -276,7 +316,7 @@
       padding: 14px; z-index: 60;
     }
     .modal {
-      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+      width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -313,7 +353,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo">বাঁ</div>
+      <div class="brand-logo" id="topAvatar">বাঁ</div>
       <div>
         <h1>বাঁশহাটা ফাউন্ডেশন</h1>
         <small id="userBadgeText">অ্যাডমিন ও ব্যবস্থাপনা প্যানেল</small>
@@ -325,40 +365,32 @@
     </div>
   </header>
 
-  <!-- LOGIN SCREEN -->
+  <!-- PASSWORDLESS-USERID 2-STEP LOGIN SCREEN -->
   <section id="loginSection" class="login-wrap">
     <div class="login-card">
-      <span class="login-badge">🔒 ২-ধাপ নিরাপদ লগইন</span>
+      <span class="login-badge">🔒 ২-ধাপ নিরাপদ লগইন (SHA-256)</span>
       <h2>অ্যাডমিন প্যানেল লগইন</h2>
-      <p class="sub">আপনার ইউজার আইডি ও গোপন পিন ব্যবহার করে প্রবেশ করুন।</p>
+      <p class="sub">আপনার গোপন পিন-১ দিয়ে প্রবেশ করুন। সিস্টেম স্বয়ংক্রিয়ভাবে আপনার অ্যাকাউন্ট শনাক্ত করবে।</p>
 
       <form id="step1Form">
         <div class="form-group">
-          <label for="loginUserId">ইউজার আইডি (User ID)</label>
-          <input id="loginUserId" type="text" placeholder="যেমন: OWN-001" required autocomplete="username" />
-        </div>
-        <div class="form-group">
-          <label for="loginAuthType">প্রবেশের মাধ্যম</label>
-          <select id="loginAuthType">
-            <option value="password">পাসওয়ার্ড (Password)</option>
-            <option value="pin1">পিন-১ (Pin1)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="loginSecret1" id="loginSecret1Label">পাসওয়ার্ড (Password)</label>
-          <input id="loginSecret1" type="password" placeholder="পাসওয়ার্ড লিখুন" required />
+          <label for="loginPin1">গোপন পিন-১ (Pin1)</label>
+          <input id="loginPin1" type="password" inputmode="numeric" placeholder="আপনার Pin1 লিখুন" required autocomplete="off" />
         </div>
         <button class="btn btn-primary btn-block" type="submit" id="step1Btn">পরবর্তী ধাপ →</button>
       </form>
 
       <form id="step2Form" class="hidden">
-        <div class="card" style="padding:10px 12px; margin-bottom:14px; background:var(--surface-2);">
-          <small style="color:var(--text-muted)">ধাপ-১ যাচাইকৃত:</small>
-          <div id="step2UserInfo" style="font-weight:700; font-size:14px;"></div>
+        <div class="card" style="padding:12px; margin-bottom:14px; background:var(--surface-2); display:flex; align-items:center; gap:12px;">
+          <div class="avatar" id="step2Avatar" style="width:46px; height:46px; font-size:18px;">👤</div>
+          <div>
+            <small style="color:var(--text-muted)">শনাক্তকৃত অ্যাকাউন্ট:</small>
+            <div id="step2UserInfo" style="font-weight:700; font-size:14px;"></div>
+          </div>
         </div>
         <div class="form-group">
-          <label for="loginPin2">কনফার্মেশন পিন (Pin2)</label>
-          <input id="loginPin2" type="password" inputmode="numeric" placeholder="Pin2 লিখুন" required />
+          <label for="loginPassword">পাসওয়ার্ড / পিন-২ (Password / Pin2)</label>
+          <input id="loginPassword" type="password" placeholder="Password বা Pin2 লিখুন" required />
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-outline" type="button" id="backToStep1Btn">← পেছনে</button>
@@ -389,12 +421,20 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzt4jHaEnTm_QjSvJ1hM0yi6VwApQpB1qFLVDO1PaPKRqg-JxtInSy1tkClgsGmtsVh/exec";
-    const SESSION_KEY = "bf_admin_session_v1";
+    const SESSION_KEY = "bf_admin_session_v2";
+
+    const DEFAULT_CATEGORIES = [
+      "Member Contribution", "General Donation", "Zakat / Sadaqah",
+      "Food Aid", "Medical Aid", "Winter Aid", "Eid Aid",
+      "Emergency Relief", "Admin Expense", "Account Transfer"
+    ];
 
     const state = {
       session: null,
       activeTab: "dashboard",
+      distSubTab: "beneficiaries",
       step1Pending: null,
+      meta: { categories: DEFAULT_CATEGORIES, members: [] },
       cache: {}
     };
 
@@ -418,6 +458,20 @@
       t._timer = setTimeout(() => t.classList.add("hidden"), 3500);
     }
 
+    function memberOptionsHtml(selectedId, includeNone) {
+      const opts = includeNone ? `<option value="">-- সদস্য নির্বাচন করুন --</option>` : "";
+      return opts + (state.meta.members || []).map(m =>
+        `<option value="${esc(m.memberId)}" ${m.memberId === selectedId ? "selected" : ""}>${esc(m.memberId)} — ${esc(m.name)}</option>`
+      ).join("");
+    }
+
+    function categoryOptionsHtml(selectedCat) {
+      const cats = (state.meta.categories && state.meta.categories.length) ? state.meta.categories : DEFAULT_CATEGORIES;
+      return cats.map(c =>
+        `<option value="${esc(c)}" ${c === selectedCat ? "selected" : ""}>${esc(c)}</option>`
+      ).join("");
+    }
+
     /* Theme */
     function initTheme() {
       const saved = localStorage.getItem("bf_theme") || "light";
@@ -433,14 +487,6 @@
     });
 
     /* API Helpers */
-    async function apiGet(report, params) {
-      const qs = new URLSearchParams(Object.assign({ report, nocache: "1" }, params || {}));
-      const res = await fetch(API_URL + "?" + qs.toString());
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "ডেটা লোড ব্যর্থ হয়েছে");
-      return data;
-    }
-
     function forceLogout(msg) {
       sessionStorage.removeItem(SESSION_KEY);
       state.session = null;
@@ -453,7 +499,16 @@
       $("step2Form").classList.add("hidden");
       $("step1Form").classList.remove("hidden");
       $("userBadgeText").textContent = "অ্যাডমিন ও ব্যবস্থাপনা প্যানেল";
+      $("topAvatar").innerHTML = "বাঁ";
       if (msg) showToast(msg, true);
+    }
+
+    async function apiGet(report, params) {
+      const qs = new URLSearchParams(Object.assign({ report, nocache: "1" }, params || {}));
+      const res = await fetch(API_URL + "?" + qs.toString());
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "ডেটা লোড ব্যর্থ হয়েছে");
+      return data;
     }
 
     async function apiPost(payload) {
@@ -475,6 +530,14 @@
       return data;
     }
 
+    async function refreshMeta() {
+      try {
+        const res = await apiPost({ action: "get_admin_meta" });
+        state.meta.categories = res.categories || DEFAULT_CATEGORIES;
+        state.meta.members = res.members || [];
+      } catch (e) {}
+    }
+
     /* Modal */
     function openModal(title, html) {
       $("modalTitle").textContent = title;
@@ -490,31 +553,20 @@
       if (e.target === $("modalBackdrop")) closeModal();
     });
 
-    /* Auth Flow */
-    $("loginAuthType").addEventListener("change", () => {
-      const isPin1 = $("loginAuthType").value === "pin1";
-      $("loginSecret1Label").textContent = isPin1 ? "পিন-১ (Pin1)" : "পাসওয়ার্ড (Password)";
-      $("loginSecret1").placeholder = isPin1 ? "Pin1 লিখুন" : "পাসওয়ার্ড লিখুন";
-    });
-
+    /* Passwordless-UserID Auth Flow */
     $("step1Form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = $("step1Btn");
       btn.disabled = true;
       try {
-        const userId = $("loginUserId").value.trim();
-        const mode = $("loginAuthType").value;
-        const secret = $("loginSecret1").value.trim();
-        const payload = { action: "login_step1", userId };
-        if (mode === "pin1") payload.pin1 = secret;
-        else payload.password = secret;
-
-        const res = await apiPost(payload);
-        state.step1Pending = { userId: res.userId, fullName: res.fullName, role: res.role, tempToken: res.tempToken };
-        $("step2UserInfo").textContent = `${res.fullName} (${res.userId}) — ${res.role}`;
+        const pin1 = $("loginPin1").value.trim();
+        const res = await apiPost({ action: "login_step1", pin1 });
+        state.step1Pending = { tempToken: res.tempToken, userId: res.userId, fullName: res.fullName, role: res.role };
+        $("step2UserInfo").textContent = `${res.fullName} (${res.role})`;
+        $("step2Avatar").innerHTML = res.photoUrl ? `<img src="${esc(res.photoUrl)}" alt="">` : esc((res.fullName || "U")[0]);
         $("step1Form").classList.add("hidden");
         $("step2Form").classList.remove("hidden");
-        $("loginPin2").focus();
+        $("loginPassword").focus();
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -534,17 +586,17 @@
       const btn = $("step2Btn");
       btn.disabled = true;
       try {
-        const pin2 = $("loginPin2").value.trim();
+        const password = $("loginPassword").value.trim();
         const res = await apiPost({
           action: "login_step2",
           tempToken: state.step1Pending.tempToken,
-          pin2
+          password
         });
         state.session = { user: res.user, sessionToken: res.sessionToken };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
         $("step2Form").reset();
         $("step1Form").reset();
-        enterApp();
+        await enterApp();
         showToast("স্বাগতম, " + res.user.fullName);
       } catch (err) {
         showToast(err.message, true);
@@ -579,7 +631,7 @@
         tabs.push(
           { id: "committee", label: "🏛️ কমিটি" },
           { id: "donors", label: "🤝 দাতা" },
-          { id: "distributions", label: "🎁 বিতরণ" }
+          { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" }
         );
       }
       if (role === "Owner") {
@@ -593,15 +645,20 @@
       return tabs;
     }
 
-    function enterApp() {
+    function updateTopbarUser() {
       const u = state.session.user;
+      $("userBadgeText").textContent = `${u.fullName} (${u.role})`;
+      $("topAvatar").innerHTML = u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : "বাঁ";
+    }
+
+    async function enterApp() {
       $("loginSection").classList.add("hidden");
       $("appSection").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
-      $("userBadgeText").textContent = `${u.fullName} (${u.role})`;
+      updateTopbarUser();
       state.activeTab = "dashboard";
       renderNav();
-      loadTab("dashboard");
+      await Promise.all([refreshMeta(), loadTab("dashboard")]);
     }
 
     function renderNav() {
@@ -627,7 +684,7 @@
         else if (tab === "transactions") await renderTransactions(container);
         else if (tab === "committee") await renderCommittee(container);
         else if (tab === "donors") await renderDonors(container);
-        else if (tab === "distributions") await renderDistributions(container);
+        else if (tab === "distributions") await renderDistributionsHub(container);
         else if (tab === "settings") await renderSettings(container);
         else if (tab === "users") await renderUsers(container);
         else if (tab === "audit") await renderAudit(container);
@@ -662,7 +719,7 @@
         </div>`;
     }
 
-    /* 2. Members */
+    /* 2. Members (Auto ID + Full Fields) */
     async function renderMembers(el) {
       const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
       const data = await apiGet("members");
@@ -690,7 +747,7 @@
           <tr>
             <td><strong>${esc(m.memberId)}</strong></td>
             <td>${esc(m.name)}<br><small style="color:var(--text-muted)">${esc(m.fatherName)}</small></td>
-            <td><span class="badge ${m.memberType === "Primary" ? "badge-warn" : "badge-green"}">${esc(m.memberType)}</span></td>
+            <td><span class="badge ${m.memberType === "Primary" ? "badge-warn" : "badge-green"}">${m.memberType === "Primary" ? "প্রাথমিক (Primary)" : "স্থায়ী (Permanent)"}</span></td>
             <td>${esc(m.joinDate)}</td>
             <td>${m.unpaidStreak} মাস</td>
             <td><span class="badge ${m.status.toLowerCase() === "active" ? "badge-green" : "badge-red"}">${esc(m.status)}</span></td>
@@ -711,24 +768,27 @@
 
     window.openMemberModal = function(existing) {
       const isEdit = !!existing;
-      openModal(isEdit ? "সদস্য আপডেট" : "নতুন সদস্য যোগ", `
+      openModal(isEdit ? "সদস্য আপডেট (" + existing.memberId + ")" : "নতুন সদস্য যোগ", `
         <form id="memberForm">
           <div class="grid-2">
-            <div class="form-group"><label>সদস্য আইডি</label><input name="memberId" value="${esc(existing?.memberId || "")}" ${isEdit ? "readonly" : "required"} /></div>
+            <div class="form-group">
+              <label>সদস্য আইডি</label>
+              <input name="memberId" value="${isEdit ? esc(existing.memberId) : "AUTO"}" readonly />
+              ${!isEdit ? `<small style="color:var(--text-muted)">সার্ভার থেকে স্বয়ংক্রিয়ভাবে তৈরি হবে (যেমন: BF-031)</small>` : ""}
+            </div>
             <div class="form-group"><label>সদস্যের ধরন</label>
               <select name="memberType">
-                <option value="Primary" ${(existing?.memberType || "Primary") === "Primary" ? "selected" : ""}>Primary</option>
-                <option value="Permanent" ${existing?.memberType === "Permanent" ? "selected" : ""}>Permanent</option>
+                <option value="Permanent" ${(existing?.memberType || "") === "Permanent" ? "selected" : ""}>স্থায়ী সদস্য (Permanent)</option>
+                <option value="Primary" ${(existing?.memberType || "Primary") === "Primary" ? "selected" : ""}>প্রাথমিক সদস্য (Primary)</option>
               </select>
             </div>
-            <div class="form-group"><label>নাম</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
-            <div class="form-group"><label>পিতার নাম</label><input name="fatherName" value="${esc(existing?.fatherName || "")}" /></div>
-            ${!isEdit ? `
-              <div class="form-group"><label>মোবাইল</label><input name="mobile" /></div>
-              <div class="form-group"><label>পেশা</label><input name="occupation" /></div>
-              <div class="form-group"><label>ঠিকানা</label><input name="address" /></div>
-              <div class="form-group"><label>মাসিক চাঁদা</label><input name="monthlyFee" type="number" value="100" /></div>
-            ` : ""}
+            <div class="form-group"><label>নাম *</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
+            <div class="form-group"><label>পিতার নাম *</label><input name="fatherName" value="${esc(existing?.fatherName || "")}" required /></div>
+            <div class="form-group"><label>মোবাইল (Private)</label><input name="mobile" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>পেশা (Private)</label><input name="occupation" /></div>
+            <div class="form-group"><label>ঠিকানা / লোকেশন (Private)</label><input name="address" /></div>
+            <div class="form-group"><label>যোগদানের তারিখ</label><input name="joinDate" type="date" value="${esc(existing?.joinDate || new Date().toISOString().slice(0, 10))}" /></div>
+            <div class="form-group"><label>মাসিক চাঁদা (৳)</label><input name="monthlyFee" type="number" value="100" required /></div>
             <div class="form-group"><label>স্ট্যাটাস</label>
               <select name="status">
                 <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
@@ -743,13 +803,15 @@
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
           if (isEdit) {
+            Object.keys(fd).forEach(k => { if (fd[k] === "") delete fd[k]; });
             await apiPost({ action: "update_member", memberId: existing.memberId, data: fd });
             showToast("সদস্য আপডেট হয়েছে");
           } else {
-            await apiPost({ action: "add_member", data: fd });
-            showToast("নতুন সদস্য যোগ হয়েছে");
+            const res = await apiPost({ action: "add_member", data: fd });
+            showToast(res.message || "নতুন সদস্য যোগ হয়েছে");
           }
           closeModal();
+          await refreshMeta();
           loadTab("members");
         } catch (err) { showToast(err.message, true); }
       });
@@ -760,11 +822,12 @@
       try {
         await apiPost({ action: "delete_member", memberId: id });
         showToast("সদস্য মুছে ফেলা হয়েছে");
+        await refreshMeta();
         loadTab("members");
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 3. Transactions */
+    /* 3. Transactions (Smart Dropdowns + Auto Public No + Required TxID) */
     async function renderTransactions(el) {
       const role = state.session.user.role;
       const isAdmin = role === "Owner" || role === "Admin";
@@ -800,18 +863,22 @@
       openModal(isAdmin ? "নতুন লেনদেন যোগ" : "বেসিক/ড্রাফট লেনদেন এন্ট্রি", `
         <form id="txForm">
           <div class="grid-2">
-            <div class="form-group"><label>তারিখ</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
-            <div class="form-group"><label>ধরন</label>
-              <select name="type"><option value="Income">Income</option><option value="Expense">Expense</option><option value="Transfer">Transfer</option></select>
+            <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>ধরন *</label>
+              <select name="type" required><option value="Income">Income</option><option value="Expense">Expense</option><option value="Transfer">Transfer</option></select>
             </div>
-            <div class="form-group"><label>খাত (Category)</label><input name="category" placeholder="Member Contribution / Donation" required /></div>
-            <div class="form-group"><label>পরিমাণ (৳)</label><input name="amount" type="number" required /></div>
-            <div class="form-group"><label>মাধ্যম</label>
-              <select name="method"><option>Cash</option><option>Bkash</option><option>Nagad</option><option>Rocket</option><option>Bank</option></select>
+            <div class="form-group"><label>খাত / ক্যাটাগরি *</label>
+              <select name="category" required>${categoryOptionsHtml("Member Contribution")}</select>
             </div>
-            <div class="form-group"><label>সদস্য আইডি (যদি থাকে)</label><input name="memberId" /></div>
-            <div class="form-group"><label>ট্রানজেকশন আইডি</label><input name="transactionId" /></div>
-            ${isAdmin ? `<div class="form-group"><label>পাবলিক রসিদ নং</label><input name="publicNo" placeholder="TX-..." /></div>` : ""}
+            <div class="form-group"><label>পরিমাণ (৳) *</label><input name="amount" type="number" min="1" required /></div>
+            <div class="form-group"><label>মাধ্যম *</label>
+              <select name="method" required><option>Cash</option><option>Bkash</option><option>Nagad</option><option>Rocket</option><option>Bank</option></select>
+            </div>
+            <div class="form-group"><label>সদস্য (যদি থাকে)</label>
+              <select name="memberId" id="txMemberSelect">${memberOptionsHtml("", true)}</select>
+            </div>
+            <div class="form-group"><label>ট্রানজেকশন আইডি (Transaction ID) *</label><input name="transactionId" placeholder="যেমন: TRX89234 / CASH-01" required /></div>
+            ${isAdmin ? `<div class="form-group"><label>পাবলিক রসিদ নং</label><input name="publicNo" value="AUTO" readonly /></div>` : ""}
           </div>
           <div class="form-group"><label>নোট</label><input name="note" /></div>
           <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
@@ -819,10 +886,16 @@
       $("txForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
+        const mObj = state.meta.members.find(m => m.memberId === fd.memberId);
+        if (mObj) fd.memberName = mObj.name;
         try {
-          if (isAdmin) await apiPost({ action: "add_transaction", data: fd });
-          else await apiPost({ action: "add_basic_entry", entryType: "transaction_draft", data: fd });
-          showToast("লেনদেন সংরক্ষিত হয়েছে");
+          if (isAdmin) {
+            const res = await apiPost({ action: "add_transaction", data: fd });
+            showToast(res.message || "লেনদেন সংরক্ষিত হয়েছে");
+          } else {
+            await apiPost({ action: "add_basic_entry", entryType: "transaction_draft", data: fd });
+            showToast("ড্রাফট এন্ট্রি সংরক্ষিত হয়েছে");
+          }
           closeModal();
           loadTab("transactions");
         } catch (err) { showToast(err.message, true); }
@@ -837,7 +910,7 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 4. Committee */
+    /* 4. Committee (Member Dropdown + Editable Designation) */
     async function renderCommittee(el) {
       const data = await apiGet("committee");
       state.cache.committee = data.list || [];
@@ -855,7 +928,7 @@
                     <td>${esc(c.memberId || "-")}</td>
                     <td>${esc(c.memberName || "-")}</td>
                     <td>${esc(c.term || "-")}</td>
-                    <td><span class="badge badge-green">${esc(c.status || "Active")}</span></td>
+                    <td><span class="badge ${c.status === "Active" ? "badge-green" : "badge-red"}">${esc(c.status || "Active")}</span></td>
                     <td><button class="btn btn-outline btn-sm" onclick="editCommitteeModal(${c.positionOrder})">আপডেট</button></td>
                   </tr>`).join("")}
               </tbody>
@@ -866,10 +939,13 @@
     window.editCommitteeModal = (pos) => {
       const c = state.cache.committee.find(x => x.positionOrder === pos);
       if (!c) return;
-      openModal("কমিটি পদ আপডেট — " + c.designation, `
+      openModal("কমিটি পদ আপডেট — #" + c.positionOrder, `
         <form id="commForm">
-          <div class="form-group"><label>সদস্য আইডি (নাম অটো-সিঙ্ক হবে)</label><input name="memberId" value="${esc(c.memberId)}" placeholder="যেমন: BF-001" /></div>
-          <div class="form-group"><label>দায়িত্ব বিবরণ</label><textarea name="roleDescription">${esc(c.roleDescription)}</textarea></div>
+          <div class="form-group"><label>পদবী (Designation)</label><input name="designation" value="${esc(c.designation)}" required /></div>
+          <div class="form-group"><label>সদস্য নির্বাচন করুন (নাম অটো-সিঙ্ক হবে)</label>
+            <select name="memberId">${memberOptionsHtml(c.memberId, true)}</select>
+          </div>
+          <div class="form-group"><label>দায়িত্বের বিবরণ</label><textarea name="roleDescription">${esc(c.roleDescription)}</textarea></div>
           <div class="grid-2">
             <div class="form-group"><label>মেয়াদ (Term)</label><input name="term" value="${esc(c.term)}" placeholder="2026-2028" /></div>
             <div class="form-group"><label>স্ট্যাটাস</label>
@@ -882,7 +958,6 @@
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         fd.positionOrder = c.positionOrder;
-        fd.designation = c.designation;
         try {
           await apiPost({ action: "update_committee", data: fd });
           showToast("কমিটি আপডেট হয়েছে");
@@ -892,7 +967,7 @@
       });
     };
 
-    /* 5. Donors */
+    /* 5. Donors (Auto ID + Guardian/Private Phone + Display Mode) */
     async function renderDonors(el) {
       const res = await apiPost({ action: "manage_donors", subAction: "list" });
       state.cache.donors = res.list || [];
@@ -904,15 +979,15 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>পাবলিক</th><th>অ্যাকশন</th></tr></thead>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>প্রদর্শন</th><th>অ্যাকশন</th></tr></thead>
               <tbody>
                 ${state.cache.donors.map(d => `
                   <tr>
                     <td>${esc(d.donorId)}</td>
-                    <td><strong>${esc(d.name)}</strong></td>
+                    <td><strong>${esc(d.name)}</strong>${d.phone ? `<br><small style="color:var(--text-muted)">📞 ${esc(d.phone)}</small>` : ""}</td>
                     <td>${esc(d.type)}</td>
                     <td>${fmtMoney(d.totalDonated)}</td>
-                    <td><span class="badge ${d.showPublicly.toLowerCase() === "yes" ? "badge-green" : "badge-warn"}">${esc(d.showPublicly)}</span></td>
+                    <td><span class="badge badge-warn">${esc(d.showPublicly)}</span></td>
                     <td>
                       <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
                       <button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>
@@ -930,26 +1005,42 @@
       openModal(isEdit ? "দাতা আপডেট" : "নতুন দাতা যোগ", `
         <form id="donorForm">
           <div class="grid-2">
-            <div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${esc(existing?.donorId || "")}" ${isEdit ? "readonly" : "required"} placeholder="DNR-001" /></div>
-            <div class="form-group"><label>নাম</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
-            <div class="form-group"><label>ধরন</label>
+            <div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${isEdit ? esc(existing.donorId) : "AUTO"}" readonly /></div>
+            <div class="form-group"><label>নাম *</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
+            <div class="form-group">
+              <label>পিতা / মাতার নাম (ঐচ্ছিক)</label>
+              <input name="guardianName" id="donorGuardInput" value="${esc(existing?.guardianName || "")}" />
+              <label style="font-weight:400; font-size:12px; margin-top:4px; display:flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="donorHideGuard" ${existing?.guardianName === "প্রকাশে অনিচ্ছুক" ? "checked" : ""} /> প্রকাশে অনিচ্ছুক
+              </label>
+            </div>
+            <div class="form-group"><label>ফোন নম্বর (Private)</label><input name="phone" value="${esc(existing?.phone || "")}" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>দাতার ধরন</label>
               <select name="type"><option ${existing?.type === "Regular" ? "selected" : ""}>Regular</option><option ${existing?.type === "One-time" ? "selected" : ""}>One-time</option></select>
             </div>
-            <div class="form-group"><label>মোট দান (৳)</label><input name="totalDonated" type="number" value="${esc(existing?.totalDonated || 0)}" /></div>
+            <div class="form-group"><label>মোট দান (৳)</label><input name="totalDonated" type="number" value="${esc(existing?.totalDonated || 0)}" required /></div>
             <div class="form-group"><label>সর্বশেষ দানের তারিখ</label><input name="lastDonationDate" type="date" value="${esc(existing?.lastDonationDate || new Date().toISOString().slice(0, 10))}" /></div>
-            <div class="form-group"><label>ওয়েবসাইটে দেখাবে?</label>
-              <select name="showPublicly"><option value="Yes" ${existing?.showPublicly !== "No" ? "selected" : ""}>Yes</option><option value="No" ${existing?.showPublicly === "No" ? "selected" : ""}>No</option></select>
+            <div class="form-group"><label>পাবলিক প্রদর্শন</label>
+              <select name="showPublicly">
+                <option value="নাম প্রকাশ করুন" ${existing?.showPublicly === "নাম প্রকাশ করুন" || existing?.showPublicly === "Yes" ? "selected" : ""}>নাম প্রকাশ করুন</option>
+                <option value="শুভাকাঙ্ক্ষী হিসেবে দেখান" ${existing?.showPublicly === "শুভাকাঙ্ক্ষী হিসেবে দেখান" ? "selected" : ""}>শুভাকাঙ্ক্ষী হিসেবে দেখান</option>
+                <option value="সম্পূর্ণ গোপন রাখুন" ${existing?.showPublicly === "সম্পূর্ণ গোপন রাখুন" || existing?.showPublicly === "No" ? "selected" : ""}>সম্পূর্ণ গোপন রাখুন</option>
+              </select>
             </div>
           </div>
           <div class="form-group"><label>নোট</label><input name="note" value="${esc(existing?.note || "")}" /></div>
           <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
         </form>`);
+      $("donorHideGuard").addEventListener("change", (e) => {
+        if (e.target.checked) $("donorGuardInput").value = "প্রকাশে অনিচ্ছুক";
+        else if ($("donorGuardInput").value === "প্রকাশে অনিচ্ছুক") $("donorGuardInput").value = "";
+      });
       $("donorForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          await apiPost({ action: "manage_donors", subAction: isEdit ? "edit" : "add", donorId: fd.donorId, data: fd });
-          showToast("দাতার তথ্য সংরক্ষিত হয়েছে");
+          const res = await apiPost({ action: "manage_donors", subAction: isEdit ? "edit" : "add", donorId: fd.donorId, data: fd });
+          showToast(res.message || "দাতার তথ্য সংরক্ষিত হয়েছে");
           closeModal();
           loadTab("donors");
         } catch (err) { showToast(err.message, true); }
@@ -964,33 +1055,241 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 6. Distributions */
-    async function renderDistributions(el) {
+    /* 6. Two-Stage Beneficiary & Project Distribution System */
+    async function renderDistributionsHub(el) {
       el.innerHTML = `
         <div class="card">
-          <div class="card-head"><h3>নতুন বিতরণ / সহায়তা রেকর্ড যোগ</h3></div>
-          <form id="distForm">
-            <div class="grid-2">
-              <div class="form-group"><label>বিতরণ আইডি</label><input name="distId" placeholder="DIST-..." /></div>
-              <div class="form-group"><label>তারিখ</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
-              <div class="form-group"><label>বিষয় (Subject)</label><input name="subject" required placeholder="যেমন: শীতবস্ত্র বিতরণ" /></div>
-              <div class="form-group"><label>উপকারভোগীর নাম</label><input name="name" required /></div>
-              <div class="form-group"><label>পিতা / স্বামীর নাম</label><input name="fatherName" /></div>
-              <div class="form-group"><label>পাড়া / গ্রাম</label><input name="para" /></div>
-              <div class="form-group"><label>ক্যাটাগরি</label><input name="category" placeholder="স্বাস্থ্য / শিক্ষা / ত্রাণ" /></div>
-              <div class="form-group"><label>রেফারেন্স সদস্য আইডি</label><input name="refMemberId" /></div>
-            </div>
-            <div class="form-group"><label>বিস্তারিত</label><textarea name="details"></textarea></div>
-            <button class="btn btn-primary" type="submit">বিতরণ রেকর্ড সংরক্ষণ করুন</button>
-          </form>
+          <div class="sub-tabs">
+            <button class="sub-tab ${state.distSubTab === "beneficiaries" ? "active" : ""}" data-sub="beneficiaries">১. গ্রহীতা তালিকা (Beneficiaries)</button>
+            <button class="sub-tab ${state.distSubTab === "projects" ? "active" : ""}" data-sub="projects">২. প্রজেক্ট ও যাচাই-বাছাই</button>
+            <button class="sub-tab ${state.distSubTab === "finalize" ? "active" : ""}" data-sub="finalize">৩. চূড়ান্ত বিতরণ (Finalize)</button>
+          </div>
+          <div id="distSubContent">লোড হচ্ছে...</div>
         </div>`;
-      $("distForm").addEventListener("submit", async (e) => {
+
+      el.querySelectorAll(".sub-tab").forEach(b => {
+        b.addEventListener("click", () => {
+          state.distSubTab = b.dataset.sub;
+          renderDistributionsHub(el);
+        });
+      });
+
+      const subEl = $("distSubContent");
+      if (state.distSubTab === "beneficiaries") await renderBeneficiariesSub(subEl);
+      else if (state.distSubTab === "projects") await renderProjectsSub(subEl);
+      else await renderFinalizeSub(subEl);
+    }
+
+    async function renderBeneficiariesSub(el) {
+      const res = await apiPost({ action: "manage_beneficiaries", subAction: "list" });
+      state.cache.beneficiaries = res.list || [];
+      el.innerHTML = `
+        <div class="card-head">
+          <h3>মাস্টার গ্রহীতা তালিকা (${state.cache.beneficiaries.length})</h3>
+          <button class="btn btn-primary btn-sm" id="addBenBtn">+ নতুন গ্রহীতা</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>আইডি</th><th>নাম</th><th>অভিভাবক</th><th>পাড়া/মহল্লা</th><th>ক্যাটাগরি</th><th>রেফারেন্স</th><th>অ্যাকশন</th></tr></thead>
+            <tbody>
+              ${state.cache.beneficiaries.map(b => `
+                <tr>
+                  <td><strong>${esc(b.beneficiaryId)}</strong></td>
+                  <td>${esc(b.name)}</td>
+                  <td>${esc(b.relationPrefix)} ${esc(b.guardianName)}</td>
+                  <td>${esc(b.para)}</td>
+                  <td>${esc(b.category)}</td>
+                  <td>${esc(b.refMemberId || "-")}</td>
+                  <td>
+                    <button class="btn btn-outline btn-sm" onclick="openBenModal('${esc(b.beneficiaryId)}')">এডিট</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteBen('${esc(b.beneficiaryId)}')">মুছুন</button>
+                  </td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      $("addBenBtn").addEventListener("click", () => openBenModal(null));
+    }
+
+    window.openBenModal = (id) => {
+      const ex = id ? state.cache.beneficiaries.find(b => b.beneficiaryId === id) : null;
+      const isEdit = !!ex;
+      openModal(isEdit ? "গ্রহীতা আপডেট" : "নতুন গ্রহীতা যোগ", `
+        <form id="benForm">
+          <div class="grid-2">
+            <div class="form-group"><label>গ্রহীতা আইডি</label><input name="beneficiaryId" value="${isEdit ? esc(ex.beneficiaryId) : "AUTO"}" readonly /></div>
+            <div class="form-group"><label>নাম *</label><input name="name" value="${esc(ex?.name || "")}" required /></div>
+            <div class="form-group"><label>সম্পর্ক (Prefix)</label>
+              <select name="relationPrefix">
+                ${["পিতা:", "স্বামী:", "মাতা:", "ছেলে:", "মেয়ে:"].map(p => `<option value="${p}" ${ex?.relationPrefix === p ? "selected" : ""}>${p}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group"><label>অভিভাবকের নাম *</label><input name="guardianName" value="${esc(ex?.guardianName || "")}" required /></div>
+            <div class="form-group"><label>পাড়া / মহল্লা *</label><input name="para" value="${esc(ex?.para || "")}" required /></div>
+            <div class="form-group"><label>ক্যাটাগরি</label>
+              <select name="categorySelect" id="benCatSel">
+                ${categoryOptionsHtml(ex?.category || "Food Aid")}
+                <option value="__manual__">অন্যান্য (ম্যানুয়াল লিখুন)</option>
+              </select>
+              <input name="categoryManual" id="benCatMan" class="hidden" placeholder="ক্যাটাগরি লিখুন" style="margin-top:6px;" />
+            </div>
+            <div class="form-group"><label>রেফারেন্স সদস্য</label>
+              <select name="refSelect" id="benRefSel">
+                ${memberOptionsHtml(ex?.refMemberId || "", true)}
+                <option value="__manual__">ম্যানুয়াল লিখুন</option>
+              </select>
+              <input name="refManual" id="benRefMan" class="hidden" placeholder="রেফারেন্স নাম/আইডি" style="margin-top:6px;" />
+            </div>
+            <div class="form-group"><label>স্ট্যাটাস</label>
+              <select name="status"><option value="Active" ${ex?.status !== "Inactive" ? "selected" : ""}>Active</option><option value="Inactive" ${ex?.status === "Inactive" ? "selected" : ""}>Inactive</option></select>
+            </div>
+          </div>
+          <div class="form-group"><label>বিস্তারিত বিবরণ</label><textarea name="details">${esc(ex?.details || "")}</textarea></div>
+          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+        </form>`);
+      $("benCatSel").addEventListener("change", (e) => $("benCatMan").classList.toggle("hidden", e.target.value !== "__manual__"));
+      $("benRefSel").addEventListener("change", (e) => $("benRefMan").classList.toggle("hidden", e.target.value !== "__manual__"));
+      $("benForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        fd.category = fd.categorySelect === "__manual__" ? fd.categoryManual : fd.categorySelect;
+        fd.refMemberId = fd.refSelect === "__manual__" ? fd.refManual : fd.refSelect;
+        try {
+          const res = await apiPost({ action: "manage_beneficiaries", subAction: isEdit ? "edit" : "add", beneficiaryId: fd.beneficiaryId, data: fd });
+          showToast(res.message || "গ্রহীতা সংরক্ষিত হয়েছে");
+          closeModal();
+          loadTab("distributions");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+    window.deleteBen = async (id) => {
+      if (!confirm(id + " গ্রহীতাকে মুছে ফেলতে চান?")) return;
+      try {
+        await apiPost({ action: "manage_beneficiaries", subAction: "delete", beneficiaryId: id });
+        showToast("গ্রহীতা মুছে ফেলা হয়েছে");
+        loadTab("distributions");
+      } catch (err) { showToast(err.message, true); }
+    };
+
+    async function renderProjectsSub(el) {
+      const [projRes, benRes] = await Promise.all([
+        apiPost({ action: "manage_projects", subAction: "list" }),
+        apiPost({ action: "manage_beneficiaries", subAction: "list" })
+      ]);
+      state.cache.projects = projRes.list || [];
+      state.cache.beneficiaries = benRes.list || [];
+      if (!state.cache.selectedBenIds) state.cache.selectedBenIds = [];
+
+      el.innerHTML = `
+        <div class="card-head">
+          <h3>বিতরণ প্রজেক্ট (${state.cache.projects.length})</h3>
+          <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
+        </div>
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table>
+            <thead><tr><th>আইডি</th><th>প্রজেক্টের নাম</th><th>তারিখ</th><th>ডিফল্ট সহায়তা</th><th>স্ট্যাটাস</th></tr></thead>
+            <tbody>
+              ${state.cache.projects.map(p => `
+                <tr>
+                  <td><strong>${esc(p.projectId)}</strong></td>
+                  <td>${esc(p.projectName)}</td>
+                  <td>${esc(p.date)}</td>
+                  <td>${esc(p.defaultAidDetails)}</td>
+                  <td><span class="badge badge-green">${esc(p.status)}</span></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-head"><h3>গ্রহীতা যাচাই-বাছাই (সিলেক্ট করুন)</h3><small>${state.cache.selectedBenIds.length} জন নির্বাচিত</small></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>✓</th><th>আইডি</th><th>নাম</th><th>পাড়া</th><th>ক্যাটাগরি</th></tr></thead>
+            <tbody>
+              ${state.cache.beneficiaries.filter(b => b.status !== "Inactive").map(b => `
+                <tr>
+                  <td><input type="checkbox" class="benCheck" value="${esc(b.beneficiaryId)}" ${state.cache.selectedBenIds.includes(b.beneficiaryId) ? "checked" : ""} /></td>
+                  <td>${esc(b.beneficiaryId)}</td>
+                  <td>${esc(b.name)}</td>
+                  <td>${esc(b.para)}</td>
+                  <td>${esc(b.category)}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+
+      el.querySelectorAll(".benCheck").forEach(cb => {
+        cb.addEventListener("change", () => {
+          state.cache.selectedBenIds = Array.from(el.querySelectorAll(".benCheck:checked")).map(x => x.value);
+        });
+      });
+
+      $("addProjBtn").addEventListener("click", () => {
+        openModal("নতুন বিতরণ প্রজেক্ট", `
+          <form id="projForm">
+            <div class="form-group"><label>প্রজেক্টের নাম *</label><input name="projectName" placeholder="যেমন: শীতবস্ত্র বিতরণ ২০২৭" required /></div>
+            <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>ডিফল্ট সহায়তা বিবরণ</label><input name="defaultAidDetails" placeholder="যেমন: ১টি কম্বল" /></div>
+            <button class="btn btn-primary btn-block" type="submit">প্রজেক্ট তৈরি করুন</button>
+          </form>`);
+        $("projForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = Object.fromEntries(new FormData(e.target).entries());
+          try {
+            const res = await apiPost({ action: "manage_projects", subAction: "add", data: fd });
+            showToast(res.message || "প্রজেক্ট তৈরি হয়েছে");
+            closeModal();
+            loadTab("distributions");
+          } catch (err) { showToast(err.message, true); }
+        });
+      });
+    }
+
+    async function renderFinalizeSub(el) {
+      const projRes = await apiPost({ action: "manage_projects", subAction: "list" });
+      state.cache.projects = projRes.list || [];
+      const selected = state.cache.selectedBenIds || [];
+      el.innerHTML = `
+        <div class="card-head"><h3>চূড়ান্ত বিতরণ (Distributions শীটে যুক্ত করুন)</h3></div>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">নির্বাচিত গ্রহীতা: <strong>${selected.length} জন</strong> (ধাপ-২ থেকে গ্রহীতা নির্বাচন করুন)</p>
+        <form id="finalizeForm">
+          <div class="grid-2">
+            <div class="form-group"><label>প্রজেক্ট নির্বাচন করুন</label>
+              <select name="projectId" id="finProjSel">
+                <option value="">-- কাস্টম বিষয় লিখুন --</option>
+                ${state.cache.projects.map(p => `<option value="${esc(p.projectId)}" data-name="${esc(p.projectName)}" data-date="${esc(p.date)}" data-det="${esc(p.defaultAidDetails)}">${esc(p.projectId)} — ${esc(p.projectName)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group"><label>বিষয় (Subject) *</label><input name="subject" id="finSubject" required placeholder="প্রজেক্টের নাম" /></div>
+            <div class="form-group"><label>তারিখ *</label><input name="date" id="finDate" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>সহায়তার বিবরণ (ঐচ্ছিক)</label><input name="details" id="finDetails" placeholder="খালি রাখলে গ্রহীতার ডিফল্ট বিবরণ বসবে" /></div>
+          </div>
+          <button class="btn btn-primary" type="submit" ${selected.length ? "" : "disabled"}>🚀 চূড়ান্ত বিতরণ নিশ্চিত করুন (${selected.length} জন)</button>
+        </form>`;
+
+      $("finProjSel").addEventListener("change", (e) => {
+        const opt = e.target.selectedOptions[0];
+        if (opt && opt.value) {
+          $("finSubject").value = opt.dataset.name || "";
+          if (opt.dataset.date) $("finDate").value = opt.dataset.date;
+          if (opt.dataset.det) $("finDetails").value = opt.dataset.det;
+        }
+      });
+
+      $("finalizeForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          await apiPost({ action: "add_distribution", data: fd });
-          showToast("বিতরণ রেকর্ড যোগ হয়েছে");
-          e.target.reset();
+          const res = await apiPost({
+            action: "finalize_distribution",
+            projectId: fd.projectId,
+            subject: fd.subject,
+            date: fd.date,
+            details: fd.details,
+            beneficiaryIds: selected
+          });
+          state.cache.selectedBenIds = [];
+          showToast(res.message || "চূড়ান্ত বিতরণ সম্পন্ন হয়েছে!");
+          loadTab("distributions");
         } catch (err) { showToast(err.message, true); }
       });
     }
@@ -1024,7 +1323,7 @@
       });
     }
 
-    /* 8. User Management (Owner Only) */
+    /* 8. User Management (Owner Only + Reset PIN/Pass) */
     async function renderUsers(el) {
       const res = await apiPost({ action: "manage_users", subAction: "list" });
       state.cache.users = res.users || [];
@@ -1036,17 +1335,18 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>রোল</th><th>স্ট্যাটাস</th><th>সর্বশেষ লগইন</th><th>অ্যাকশন</th></tr></thead>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>রোল</th><th>সদস্য</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
               <tbody>
                 ${state.cache.users.map(u => `
                   <tr>
                     <td><strong>${esc(u.userId)}</strong></td>
                     <td>${esc(u.fullName)}</td>
                     <td><span class="badge badge-warn">${esc(u.role)}</span></td>
+                    <td>${esc(u.memberId || "-")}</td>
                     <td><span class="badge ${u.status === "Active" ? "badge-green" : "badge-red"}">${esc(u.status)}</span></td>
-                    <td>${esc(u.lastLogin || "-")}</td>
                     <td>
                       <button class="btn btn-outline btn-sm" onclick="openUserModal('${esc(u.userId)}')">এডিট</button>
+                      <button class="btn btn-outline btn-sm" onclick="resetUserCredModal('${esc(u.userId)}')">🔑 রিসেট</button>
                       <button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.userId)}')">মুছুন</button>
                     </td>
                   </tr>`).join("")}
@@ -1056,14 +1356,15 @@
         </div>`;
       $("addUserBtn").addEventListener("click", () => openUserModal(null));
     }
+
     window.openUserModal = (uid) => {
       const existing = uid ? state.cache.users.find(u => u.userId === uid) : null;
       const isEdit = !!existing;
-      openModal(isEdit ? "ইউজার আপডেট" : "নতুন ইউজার তৈরি", `
+      openModal(isEdit ? "ইউজার আপডেট (" + existing.userId + ")" : "নতুন ইউজার তৈরি", `
         <form id="userForm">
           <div class="grid-2">
-            <div class="form-group"><label>ইউজার আইডি</label><input name="userId" value="${esc(existing?.userId || "")}" ${isEdit ? "readonly" : "required"} placeholder="ADM-001" /></div>
-            <div class="form-group"><label>পুরো নাম</label><input name="fullName" value="${esc(existing?.fullName || "")}" required /></div>
+            <div class="form-group"><label>ইউজার আইডি</label><input name="userId" value="${isEdit ? esc(existing.userId) : "AUTO"}" readonly /></div>
+            <div class="form-group"><label>পুরো নাম *</label><input name="fullName" value="${esc(existing?.fullName || "")}" required /></div>
             <div class="form-group"><label>রোল</label>
               <select name="role">
                 <option value="Owner" ${existing?.role === "Owner" ? "selected" : ""}>Owner</option>
@@ -1071,15 +1372,19 @@
                 <option value="User" ${(existing?.role || "User") === "User" ? "selected" : ""}>User</option>
               </select>
             </div>
+            <div class="form-group"><label>সদস্য আইডি (ঐচ্ছিক)</label>
+              <select name="memberId">${memberOptionsHtml(existing?.memberId || "", true)}</select>
+            </div>
             <div class="form-group"><label>স্ট্যাটাস</label>
               <select name="status">
                 <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
                 <option value="Inactive" ${existing?.status === "Inactive" ? "selected" : ""}>Inactive</option>
               </select>
             </div>
-            <div class="form-group"><label>পাসওয়ার্ড ${isEdit ? "(খালি রাখলে অপরিবর্তিত)" : ""}</label><input name="password" type="password" ${isEdit ? "" : "required"} /></div>
-            <div class="form-group"><label>Pin1</label><input name="pin1" ${isEdit ? "" : "required"} /></div>
-            <div class="form-group"><label>Pin2</label><input name="pin2" ${isEdit ? "" : "required"} /></div>
+            ${!isEdit ? `
+              <div class="form-group"><label>গোপন Pin1 (ইউনিক) *</label><input name="pin1" inputmode="numeric" required /></div>
+              <div class="form-group"><label>পাসওয়ার্ড / Pin2 *</label><input name="password" type="password" required /></div>
+            ` : ""}
           </div>
           <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
         </form>`);
@@ -1087,13 +1392,32 @@
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          await apiPost({ action: "manage_users", subAction: isEdit ? "edit" : "add", targetUserId: fd.userId, data: fd });
-          showToast("ইউজার সংরক্ষিত হয়েছে");
+          const res = await apiPost({ action: "manage_users", subAction: isEdit ? "edit" : "add", targetUserId: fd.userId, data: fd });
+          showToast(res.message || "ইউজার সংরক্ষিত হয়েছে");
           closeModal();
           loadTab("users");
         } catch (err) { showToast(err.message, true); }
       });
     };
+
+    window.resetUserCredModal = (uid) => {
+      openModal("পিন ও পাসওয়ার্ড রিসেট — " + uid, `
+        <form id="resetCredForm">
+          <div class="form-group"><label>নতুন Pin1 (খালি রাখলে অপরিবর্তিত)</label><input name="pin1" inputmode="numeric" /></div>
+          <div class="form-group"><label>নতুন Password / Pin2 (খালি রাখলে অপরিবর্তিত)</label><input name="password" type="password" /></div>
+          <button class="btn btn-primary btn-block" type="submit">রিসেট করুন</button>
+        </form>`);
+      $("resetCredForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "manage_users", subAction: "reset_credentials", targetUserId: uid, data: fd });
+          showToast("পিন/পাসওয়ার্ড রিসেট সম্পন্ন হয়েছে");
+          closeModal();
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+
     window.deleteUser = async (uid) => {
       if (!confirm(uid + " ইউজারকে মুছে ফেলতে চান?")) return;
       try {
@@ -1129,27 +1453,89 @@
         </div>`;
     }
 
-    /* 10. My Profile & Security */
+    /* 10. Rich Profile & Photo Upload (All Roles) */
     function renderProfile(el) {
       const u = state.session.user;
       el.innerHTML = `
-        <div class="card" style="max-width:520px;">
+        <div class="card" style="max-width:580px;">
           <div class="card-head"><h3>আমার প্রোফাইল ও নিরাপত্তা</h3><span class="badge badge-green">${esc(u.role)}</span></div>
-          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">ইউজার: <strong>${esc(u.fullName)}</strong> (${esc(u.userId)})</p>
+          <div style="display:flex; align-items:center; gap:14px; margin-bottom:18px; padding:12px; background:var(--surface-2); border-radius:12px;">
+            <div class="avatar" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
+            <div>
+              <div style="font-weight:700; font-size:16px;">${esc(u.fullName)}</div>
+              <small style="color:var(--text-muted)">ID: ${esc(u.userId)} | সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>প্রোফাইল ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input id="photoFileInput" type="file" accept="image/*" />
+              <button class="btn btn-outline btn-sm" id="uploadPhotoBtn" type="button">আপলোড</button>
+            </div>
+          </div>
+
           <form id="credForm">
-            <div class="form-group"><label>নতুন পাসওয়ার্ড (ঐচ্ছিক)</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে লিখুন" /></div>
-            <div class="form-group"><label>নতুন Pin1 (ঐচ্ছিক)</label><input name="newPin1" type="password" inputmode="numeric" /></div>
-            <div class="form-group"><label>নতুন Pin2 (ঐচ্ছিক)</label><input name="newPin2" type="password" inputmode="numeric" /></div>
-            <button class="btn btn-primary" type="submit">পাসওয়ার্ড / পিন আপডেট করুন</button>
+            <div class="grid-2">
+              <div class="form-group"><label>পুরো নাম</label><input name="fullName" value="${esc(u.fullName)}" required /></div>
+              <div class="form-group"><label>সদস্য আইডি</label><select name="memberId">${memberOptionsHtml(u.memberId || "", true)}</select></div>
+            </div>
+            <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
+            <div class="grid-2">
+              <div class="form-group"><label>নতুন Pin1 (ঐচ্ছিক)</label><input name="newPin1" type="password" inputmode="numeric" placeholder="পরিবর্তন করতে চাইলে" /></div>
+              <div class="form-group"><label>নতুন Password / Pin2 (ঐচ্ছিক)</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে" /></div>
+            </div>
+            <button class="btn btn-primary" type="submit">প্রোফাইল ও নিরাপত্তা আপডেট করুন</button>
           </form>
         </div>`;
+
+      $("uploadPhotoBtn").addEventListener("click", () => {
+        const file = $("photoFileInput").files[0];
+        if (!file) return showToast("আগে একটি ছবি নির্বাচন করুন", true);
+        if (file.size > 400 * 1024) return showToast("ছবির সাইজ ৪০০ কেবি-এর কম হতে হবে", true);
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const base64 = String(reader.result).split(",")[1];
+            $("uploadPhotoBtn").disabled = true;
+            const res = await apiPost({
+              action: "upload_profile_photo",
+              fileName: file.name,
+              mimeType: file.type || "image/jpeg",
+              base64Data: base64
+            });
+            state.session.user.photoUrl = res.photoUrl;
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
+            $("profilePhotoUrlInput").value = res.photoUrl;
+            $("profileAvatarPreview").innerHTML = `<img src="${esc(res.photoUrl)}" alt="">`;
+            updateTopbarUser();
+            showToast("প্রোফাইল ছবি আপলোড হয়েছে!");
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            $("uploadPhotoBtn").disabled = false;
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
       $("credForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          await apiPost({ action: "update_own_credentials", newPassword: fd.newPassword, newPin1: fd.newPin1, newPin2: fd.newPin2 });
-          showToast("নিরাপত্তা তথ্য আপডেট হয়েছে");
-          e.target.reset();
+          const res = await apiPost({
+            action: "update_own_credentials",
+            fullName: fd.fullName,
+            memberId: fd.memberId,
+            photoUrl: fd.photoUrl,
+            newPin1: fd.newPin1,
+            newPassword: fd.newPassword
+          });
+          state.session.user = res.user;
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
+          updateTopbarUser();
+          showToast("প্রোফাইল ও নিরাপত্তা তথ্য আপডেট হয়েছে");
+          renderProfile(el);
         } catch (err) { showToast(err.message, true); }
       });
     }
