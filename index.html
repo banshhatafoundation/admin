@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
       --primary: #037053;
@@ -829,6 +831,24 @@
 
     /* Navigation (Strict Role Isolation) */
     function getAllowedTabs(role) {
+      if (role === "Cashier") {
+        return [
+          { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
+          { id: "transactions", label: "💳 লেনদেন" },
+          { id: "profile", label: "🔑 প্রোফাইল ও পিন" }
+        ];
+      }
+      if (role === "Viewer") {
+        return [
+          { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
+          { id: "members", label: "👥 সদস্য" },
+          { id: "transactions", label: "💳 লেনদেন" },
+          { id: "committee", label: "🏛️ কমিটি" },
+          { id: "donors", label: "🤝 দাতা" },
+          { id: "distributions", label: "🎁 বিতরণ ও গ্রহীতা" },
+          { id: "projects", label: "📋 প্রজেক্ট" }
+        ];
+      }
       const tabs = [
         { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
         { id: "members", label: "👥 সদস্য" }
@@ -857,7 +877,9 @@
 
     function updateTopbarUser() {
       const u = state.session.user;
-      $("userBadgeText").textContent = `${u.fullName} (${u.role})`;
+      $("userBadgeText").textContent = u.role === "Viewer"
+        ? `${u.fullName} (Viewer) • 👁️ পরিদর্শক মোড (শুধুমাত্র দেখার জন্য)`
+        : `${u.fullName} (${u.role})`;
       $("topAvatar").innerHTML = u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : "বাঁ";
     }
 
@@ -1079,15 +1101,25 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 3. Transactions (Edit + Filters + PDF + Custom Category/Method + No Public Receipt Input) */
+    /* 3. Transactions (Edit + Year/Month Filters + Serial + Direct Multi-Page A4 PDF) */
     async function renderTransactions(el) {
       const role = state.session.user.role;
       const isAdmin = role === "Owner" || role === "Admin";
-      const data = isAdmin ? await apiPost({ action: "get_admin_transactions" }) : await apiGet("transactions", { limit: 100 });
+      const canAddFullTx = isAdmin || role === "Cashier";
+      const canAddTx = role !== "Viewer";
+      const data = (canAddFullTx || role === "Viewer")
+        ? await apiPost({ action: "get_admin_transactions" })
+        : await apiGet("transactions", { limit: 100 });
       state.cache.transactions = data.items || [];
 
+      const years = [...new Set(state.cache.transactions.map(t => String(t.date || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
       const cats = [...new Set(state.cache.transactions.map(t => t.category).filter(Boolean))];
       const methods = [...new Set(state.cache.transactions.map(t => t.method).filter(Boolean))];
+      const bnMonths = [
+        ["01", "জানুয়ারি"], ["02", "ফেব্রুয়ারি"], ["03", "মার্চ"], ["04", "এপ্রিল"],
+        ["05", "মে"], ["06", "জুন"], ["07", "জুলাই"], ["08", "আগস্ট"],
+        ["09", "সেপ্টেম্বর"], ["10", "অক্টোবর"], ["11", "নভেম্বর"], ["12", "ডিসেম্বর"]
+      ];
 
       el.innerHTML = `
         <div class="card">
@@ -1095,11 +1127,18 @@
             <h3>লেনদেন তালিকা (<span id="txFilteredCount">${state.cache.transactions.length}</span>)</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" id="txPdfBtn">📄 PDF ডাউনলোড</button>
-              <button class="btn btn-primary btn-sm" id="addTxBtn">${isAdmin ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>
+              ${canAddTx ? `<button class="btn btn-primary btn-sm" id="addTxBtn">${canAddFullTx ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>` : ""}
             </div>
           </div>
           <div class="grid-2" style="margin-bottom:12px;">
-            <input id="txMonthF" type="month" title="মাস/বছর অনুযায়ী ফিল্টার" />
+            <select id="txYearF">
+              <option value="">সকল বছর</option>
+              ${years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join("")}
+            </select>
+            <select id="txMonthF">
+              <option value="">সকল মাস</option>
+              ${bnMonths.map(m => `<option value="${m[0]}">${m[1]}</option>`).join("")}
+            </select>
             <select id="txTypeF">
               <option value="">সকল ধরন</option>
               <option value="Income">Income</option>
@@ -1111,7 +1150,7 @@
           </div>
           <div class="table-wrap" id="txPrintArea">
             <table>
-              <thead><tr><th>নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>TxID</th>${isAdmin ? "<th class='no-print'>অ্যাকশন</th>" : ""}</tr></thead>
+              <thead><tr><th>ক্রমিক</th><th>নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>TxID</th>${isAdmin ? "<th class='no-print'>অ্যাকশন</th>" : ""}</tr></thead>
               <tbody id="txTbody"></tbody>
             </table>
           </div>
@@ -1119,6 +1158,7 @@
 
       const tbody = el.querySelector("#txTbody");
       const countEl = el.querySelector("#txFilteredCount");
+      const yearEl = el.querySelector("#txYearF");
       const monthEl = el.querySelector("#txMonthF");
       const typeEl = el.querySelector("#txTypeF");
       const catEl = el.querySelector("#txCatF");
@@ -1127,13 +1167,24 @@
       let currentFiltered = state.cache.transactions;
 
       function drawTx() {
+        const yr = yearEl.value;
         const mo = monthEl.value;
         const ty = typeEl.value;
         const ca = catEl.value;
         const me = methEl.value;
 
         currentFiltered = state.cache.transactions.filter(tx => {
-          if (mo && !(tx.date || "").startsWith(mo) && tx.period !== mo) return false;
+          const dStr = String(tx.date || "");
+          const pStr = String(tx.period || "");
+          if (yr && !dStr.startsWith(yr) && !pStr.startsWith(yr)) return false;
+          if (mo) {
+            if (yr) {
+              const ym = yr + "-" + mo;
+              if (!dStr.startsWith(ym) && pStr !== ym) return false;
+            } else {
+              if (dStr.slice(5, 7) !== mo && pStr.slice(5, 7) !== mo) return false;
+            }
+          }
           if (ty && tx.type !== ty) return false;
           if (ca && tx.category !== ca) return false;
           if (me && tx.method !== me) return false;
@@ -1141,8 +1192,9 @@
         });
 
         countEl.textContent = currentFiltered.length;
-        tbody.innerHTML = currentFiltered.map(tx => `
+        tbody.innerHTML = currentFiltered.map((tx, idx) => `
           <tr>
+            <td><strong>${idx + 1}</strong></td>
             <td>${esc(tx.publicNo || "-")}</td>
             <td>${esc(tx.date)}</td>
             <td><span class="badge ${tx.type === "Income" ? "badge-green" : "badge-red"}">${esc(tx.type)}</span></td>
@@ -1158,28 +1210,204 @@
       }
       drawTx();
 
-      [monthEl, typeEl, catEl, methEl].forEach(inp => inp.addEventListener("input", drawTx));
-      el.querySelector("#addTxBtn").addEventListener("click", () => openTxModal(isAdmin, null));
-      el.querySelector("#txPdfBtn").addEventListener("click", () => {
-        let inc = 0, exp = 0;
-        currentFiltered.forEach(x => { if (x.type === "Income") inc += x.amount; else if (x.type === "Expense") exp += x.amount; });
-        const rowsHtml = currentFiltered.map((tx, i) => `
-          <tr>
-            <td>${i + 1}</td><td>${esc(tx.publicNo || "-")}</td><td>${esc(tx.date)}</td>
-            <td>${esc(tx.type)}</td><td>${esc(tx.category)}</td>
-            <td>${fmtMoney(tx.amount)}</td><td>${esc(tx.method)}</td><td>${esc(tx.transactionId || "-")}</td>
-          </tr>`).join("");
-        const w = window.open("", "_blank");
-        w.document.write(`<html><head><title>লেনদেন রিপোর্ট — বাঁশহাটা ফাউন্ডেশন</title>
-          <style>@page{size:A4;margin:14mm;}body{font-family:sans-serif;color:#111;}h2{color:#024B37;margin-bottom:4px;}p{margin-bottom:12px;font-size:13px;}
-          table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px;text-align:left;}th{background:#f2f6f4;}</style>
-          </head><body>
-          <h2>বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট</h2>
-          <p>মোট এন্ট্রি: ${currentFiltered.length} | মোট আয়: ${fmtMoney(inc)} | মোট ব্যয়: ${fmtMoney(exp)} | নিট: ${fmtMoney(inc - exp)}</p>
-          <table><thead><tr><th>#</th><th>রসিদ নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th><th>TxID</th></tr></thead>
-          <tbody>${rowsHtml}</tbody></table></body></html>`);
-        w.document.close();
-        w.print();
+      [yearEl, monthEl, typeEl, catEl, methEl].forEach(inp => inp.addEventListener("input", drawTx));
+      if (canAddTx) el.querySelector("#addTxBtn").addEventListener("click", () => openTxModal(canAddFullTx, null));
+
+      const toBnDigits = (v) => String(v == null ? "" : v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+
+      el.querySelector("#txPdfBtn").addEventListener("click", async function() {
+        const btn = this;
+        if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো লেনদেন নেই", true);
+        if (typeof html2canvas === "undefined" || !window.jspdf || !window.jspdf.jsPDF) {
+          return showToast("PDF লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করুন।", true);
+        }
+
+        btn.disabled = true;
+        btn.textContent = "PDF তৈরি হচ্ছে...";
+
+        let iframe = null;
+        try {
+          let inc = 0, exp = 0;
+          currentFiltered.forEach(x => {
+            if (x.type === "Income") inc += Number(x.amount || 0);
+            else if (x.type === "Expense") exp += Number(x.amount || 0);
+          });
+          const net = inc - exp;
+
+          const yrLbl = yearEl.value ? yearEl.value : "সকল বছর";
+          const moOpt = monthEl.selectedOptions[0];
+          const moLbl = monthEl.value && moOpt ? moOpt.textContent : "সকল মাস";
+          const filterParts = [yrLbl, moLbl];
+          if (typeEl.value) filterParts.push(typeEl.value);
+          if (catEl.value) filterParts.push(catEl.value);
+          if (methEl.value) filterParts.push(methEl.value);
+          const filterText = filterParts.join(" • ");
+          const todayStr = new Date().toLocaleDateString("bn-BD");
+
+          const pageW = 794, pageH = 1123, padX = 36, padY = 32;
+          const innerW = pageW - padX * 2, innerH = pageH - padY * 2;
+
+          const headerFullHtml = `
+            <div style="text-align:center;border:1px solid #d1dfd9;border-top:4px solid #024B37;background:#f7fbf9;padding:12px 16px;border-radius:6px;margin-bottom:8px;">
+              <div style="font-size:20px;font-weight:700;color:#024B37;line-height:1.25;">বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট</div>
+              <div style="font-size:11.5px;color:#475569;margin-top:4px;">ফিল্টার: ${esc(filterText)} &nbsp;|&nbsp; তারিখ: ${esc(todayStr)}</div>
+            </div>
+            <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:11.5px;">
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#f8fafc;">মোট এন্ট্রি<br><strong style="font-size:13px;color:#0f172a;">${toBnDigits(currentFiltered.length)} টি</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#ecfdf5;">মোট আয়<br><strong style="font-size:13px;color:#037053;">${fmtMoney(inc)}</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#fef2f2;">মোট ব্যয়<br><strong style="font-size:13px;color:#E62429;">${fmtMoney(exp)}</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#f8fafc;">নিট ব্যালেন্স<br><strong style="font-size:13px;color:#024B37;">${fmtMoney(net)}</strong></td>
+              </tr>
+            </table>`;
+
+          const headerMiniHtml = `
+            <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #024B37;margin-bottom:8px;">
+              <tr>
+                <td style="padding:4px 0;font-size:13px;font-weight:700;color:#024B37;">বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট <span style="font-size:10.5px;color:#475569;font-weight:500;">(${esc(filterText)})</span></td>
+                <td style="padding:4px 0;text-align:right;font-size:10.5px;color:#475569;">তারিখ: ${esc(todayStr)}</td>
+              </tr>
+            </table>`;
+
+          const theadHtml = `
+            <thead>
+              <tr>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:7%;">ক্রমিক</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 5px;text-align:left;width:15%;">রশিদ নং</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:11%;">তারিখ</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:9%;">ধরন</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 6px;text-align:left;width:23%;">খাত</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 6px;text-align:right;width:12%;">পরিমাণ</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:10%;">মাধ্যম</th>
+                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 5px;text-align:left;width:13%;">TxID</th>
+              </tr>
+            </thead>`;
+
+          const makeFooterHtml = (pNum, pTot) => `
+            <div style="margin-top:auto;padding-top:10px;">
+              <div style="height:2px;background:#E62429;opacity:.85;"></div>
+              <div style="background:#024B37;color:#fff;padding:6px 12px;border-radius:0 0 5px 5px;">
+                <table style="width:100%;border-collapse:collapse;font-size:10px;color:#fff;">
+                  <tr>
+                    <td style="text-align:left;">বাঁশহাটা ফাউন্ডেশন • অ্যাডমিন রিপোর্ট</td>
+                    <td style="text-align:right;font-weight:700;">পৃষ্ঠা ${toBnDigits(pNum)} / ${toBnDigits(pTot)}</td>
+                  </tr>
+                </table>
+              </div>
+            </div>`;
+
+          const makeRowHtml = (tx, idx) => {
+            const bg = idx % 2 === 1 ? "#f8fafc" : "#ffffff";
+            const tCol = tx.type === "Income" ? "#037053" : (tx.type === "Expense" ? "#E62429" : "#a15c00");
+            const catLabel = esc(tx.category) + (tx.memberName ? `<br><span style="font-size:9px;color:#64748b;">${esc(tx.memberName)}</span>` : "");
+            return `
+              <tr style="background:${bg};">
+                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 5px;font-weight:700;color:#0f172a;white-space:nowrap;">${esc(tx.publicNo || "-")}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;white-space:nowrap;">${esc(tx.date)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-weight:700;color:${tCol};">${esc(tx.type)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 6px;">${catLabel}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 6px;text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(tx.amount)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;">${esc(tx.method)}</td>
+                <td style="border:1px solid #cbd5e1;padding:5px 5px;font-family:monospace;font-size:9px;color:#334155;">${esc(tx.transactionId || "-")}</td>
+              </tr>`;
+          };
+
+          iframe = document.createElement("iframe");
+          iframe.style.cssText = `position:fixed;top:-20000px;left:-20000px;width:${pageW}px;height:${pageH}px;border:0;background:#fff;pointer-events:none;`;
+          document.body.appendChild(iframe);
+          const doc = iframe.contentDocument || iframe.contentWindow.document;
+          doc.open();
+          doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+            html,body{margin:0;padding:0;background:#fff;font-family:'Hind Siliguri',sans-serif;color:#1e293b;}
+            *{box-sizing:border-box;}
+            .bfp-page{width:${pageW}px;height:${pageH}px;padding:${padY}px ${padX}px;background:#fff;display:flex;flex-direction:column;overflow:hidden;}
+            .bfp-tbl{width:100%;border-collapse:collapse;font-size:10.5px;table-layout:fixed;word-wrap:break-word;}
+          </style></head><body><div id="measureBox" style="width:${innerW}px;"></div><div id="pagesRoot"></div></body></html>`);
+          doc.close();
+
+          await new Promise(r => setTimeout(r, 220));
+
+          const mBox = doc.getElementById("measureBox");
+          mBox.innerHTML = `
+            <div id="mHdrFull">${headerFullHtml}</div>
+            <div id="mHdrMini">${headerMiniHtml}</div>
+            <div id="mFoot">${makeFooterHtml(1, 1)}</div>
+            <table class="bfp-tbl">${theadHtml}<tbody id="mRows">${currentFiltered.map((x, i) => makeRowHtml(x, i)).join("")}</tbody></table>`;
+
+          const hFull = doc.getElementById("mHdrFull").offsetHeight;
+          const hMini = doc.getElementById("mHdrMini").offsetHeight;
+          const hFoot = doc.getElementById("mFoot").offsetHeight + 8;
+          const hThead = mBox.querySelector("thead").offsetHeight;
+          const rowHeights = Array.from(doc.getElementById("mRows").querySelectorAll("tr")).map(tr => tr.offsetHeight);
+
+          const chunks = [];
+          let iPtr = 0;
+          while (iPtr < currentFiltered.length) {
+            const isFirst = chunks.length === 0;
+            const avail = innerH - (isFirst ? hFull : hMini) - hThead - hFoot - 8;
+            const cur = [];
+            let used = 0;
+            while (iPtr < currentFiltered.length) {
+              const rh = rowHeights[iPtr] || 28;
+              if (cur.length > 0 && used + rh > avail) break;
+              cur.push(iPtr);
+              used += rh;
+              iPtr++;
+            }
+            chunks.push(cur);
+          }
+
+          const totalPages = Math.max(1, chunks.length);
+          const pagesHtml = chunks.map((rowIdxs, p) => {
+            const rHtml = rowIdxs.map(ri => makeRowHtml(currentFiltered[ri], ri)).join("");
+            return `
+              <div class="bfp-page">
+                ${p === 0 ? headerFullHtml : headerMiniHtml}
+                <table class="bfp-tbl">${theadHtml}<tbody>${rHtml}</tbody></table>
+                ${makeFooterHtml(p + 1, totalPages)}
+              </div>`;
+          }).join("");
+
+          mBox.remove();
+          doc.getElementById("pagesRoot").innerHTML = pagesHtml;
+          await new Promise(r => setTimeout(r, 150));
+
+          const pageEls = doc.querySelectorAll(".bfp-page");
+          const pdf = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+          const pdfW = pdf.internal.pageSize.getWidth();
+          const pdfH = pdf.internal.pageSize.getHeight();
+
+          for (let p = 0; p < pageEls.length; p++) {
+            pageEls.forEach((pe, j) => { pe.style.display = j === p ? "flex" : "none"; });
+            iframe.contentWindow.scrollTo(0, 0);
+            const canvas = await html2canvas(pageEls[p], {
+              scale: 2,
+              useCORS: true,
+              logging: false,
+              backgroundColor: "#ffffff",
+              width: pageW,
+              height: pageH,
+              windowWidth: pageW,
+              windowHeight: pageH,
+              x: 0,
+              y: 0,
+              scrollX: 0,
+              scrollY: 0
+            });
+            if (p > 0) pdf.addPage("a4", "portrait");
+            pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pdfW, pdfH);
+          }
+
+          pdf.save("Banshhata_Transactions_" + new Date().toISOString().slice(0, 10) + ".pdf");
+          showToast("PDF ডাউনলোড সম্পন্ন হয়েছে!");
+        } catch (err) {
+          showToast("PDF তৈরিতে ত্রুটি: " + (err.message || "অজানা ত্রুটি"), true);
+        } finally {
+          if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+          btn.disabled = false;
+          btn.textContent = "📄 PDF ডাউনলোড";
+        }
       });
     }
 
@@ -1270,6 +1498,7 @@
 
     /* 4. Committee (Member Dropdown + Editable Designation) */
     async function renderCommittee(el) {
+      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
       const data = await apiGet("committee");
       state.cache.committee = data.list || [];
       el.innerHTML = `
@@ -1277,7 +1506,7 @@
           <div class="card-head"><h3>কার্যনির্বাহী কমিটি (৭ সদস্য)</h3></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>ক্রম</th><th>পদবী</th><th>সদস্য আইডি</th><th>নাম (অটো)</th><th>মেয়াদ</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+              <thead><tr><th>ক্রম</th><th>পদবী</th><th>সদস্য আইডি</th><th>নাম (অটো)</th><th>মেয়াদ</th><th>স্ট্যাটাস</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
               <tbody>
                 ${state.cache.committee.map(c => `
                   <tr>
@@ -1287,7 +1516,7 @@
                     <td>${esc(c.memberName || "-")}</td>
                     <td>${esc(c.term || "-")}</td>
                     <td><span class="badge ${c.status === "Active" ? "badge-green" : "badge-red"}">${esc(c.status || "Active")}</span></td>
-                    <td><button class="btn btn-outline btn-sm" onclick="editCommitteeModal(${c.positionOrder})">আপডেট</button></td>
+                    ${canEdit ? `<td><button class="btn btn-outline btn-sm" onclick="editCommitteeModal(${c.positionOrder})">আপডেট</button></td>` : ""}
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -1327,17 +1556,18 @@
 
     /* 5. Donors (Auto ID + Guardian/Private Phone + Display Mode) */
     async function renderDonors(el) {
+      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
       const res = await apiPost({ action: "manage_donors", subAction: "list" });
       state.cache.donors = res.list || [];
       el.innerHTML = `
         <div class="card">
           <div class="card-head">
             <h3>দাতা তালিকা (${state.cache.donors.length})</h3>
-            <button class="btn btn-primary btn-sm" id="addDonorBtn">+ নতুন দাতা</button>
+            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addDonorBtn">+ নতুন দাতা</button>` : ""}
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>প্রদর্শন</th><th>অ্যাকশন</th></tr></thead>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>প্রদর্শন</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
               <tbody>
                 ${state.cache.donors.map(d => `
                   <tr>
@@ -1346,16 +1576,16 @@
                     <td>${esc(d.type)}</td>
                     <td>${fmtMoney(d.totalDonated)}</td>
                     <td><span class="badge badge-warn">${esc(d.showPublicly)}</span></td>
-                    <td>
+                    ${canEdit ? `<td>
                       <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
                       <button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>
-                    </td>
+                    </td>` : ""}
                   </tr>`).join("")}
               </tbody>
             </table>
           </div>
         </div>`;
-      el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
+      if (canEdit) el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
     }
     window.openDonorModal = (id) => {
       const existing = id ? state.cache.donors.find(d => d.donorId === id) : null;
@@ -1441,6 +1671,7 @@
     async function renderDraftsSub(el) {
       const role = state.session.user.role;
       const canConfirm = (role === "Owner" || role === "Admin");
+      const canAddDraft = ["Owner", "Admin", "User"].includes(role);
       const [res, projRes] = await Promise.all([
         apiPost({ action: "get_distribution_drafts" }),
         apiPost({ action: "get_projects" }).catch(() => ({ projects: [] }))
@@ -1462,7 +1693,7 @@
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
               <input type="checkbox" id="draftDupOnly" /> 🔍 একই পরিবার যাচাই
             </label>
-            <button class="btn btn-primary btn-sm" id="addDraftBtn">+ নতুন গ্রহীতা</button>
+            ${canAddDraft ? `<button class="btn btn-primary btn-sm" id="addDraftBtn">+ নতুন গ্রহীতা</button>` : ""}
             ${canConfirm ? `<button class="btn btn-primary btn-sm" id="confirmSelectedBtn" style="background:var(--primary-dark);">✅ নিশ্চিত করে চূড়ান্ত তালিকায় পাঠান</button>` : ""}
           </div>
         </div>
@@ -1543,7 +1774,7 @@
 
       drawDrafts();
       [searchEl, stEl, paEl, caEl, dupEl].forEach(inp => inp.addEventListener("input", drawDrafts));
-      el.querySelector("#addDraftBtn").addEventListener("click", () => openDraftModal(null));
+      if (canAddDraft) el.querySelector("#addDraftBtn").addEventListener("click", () => openDraftModal(null));
 
       if (canConfirm) {
         el.querySelector("#confirmSelectedBtn").addEventListener("click", () => {
@@ -2039,6 +2270,8 @@
               <select name="role">
                 <option value="Owner" ${existing?.role === "Owner" ? "selected" : ""}>Owner</option>
                 <option value="Admin" ${existing?.role === "Admin" ? "selected" : ""}>Admin</option>
+                <option value="Cashier" ${existing?.role === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
+                <option value="Viewer" ${existing?.role === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
                 <option value="User" ${(existing?.role || "User") === "User" ? "selected" : ""}>User</option>
               </select>
             </div>
