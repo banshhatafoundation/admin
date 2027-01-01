@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --primary: #037053;
@@ -476,9 +477,117 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .chart-box { position: relative; height: 260px; width: 100%; }
+
+    /* Mobile Bottom Navigation & More Drawer */
+    .mobile-bottom-nav { display: none; }
+    .drawer-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 55;
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .drawer-sheet {
+      width: 100%; max-width: 600px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.24);
+      animation: fadeSlideUp 0.2s ease;
+    }
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .drawer-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 5px; padding: 12px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .drawer-item.active {
+      background: var(--success-bg);
+      color: var(--success-fg);
+      border-color: var(--primary);
+    }
+    .drawer-item span.ico { font-size: 20px; }
+
+    .mini-list { display: grid; gap: 8px; }
+    .mini-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      .nav-scroll { display: none; }
+      .app-shell { padding: 12px 10px 88px; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .mobile-bottom-nav {
+        position: fixed; bottom: 0; left: 0; right: 0;
+        z-index: 45;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 4px;
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1);
+      }
+      .mob-nav-btn {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px;
+        padding: 6px 2px;
+        border-radius: 10px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        line-height: 1.15;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .mob-nav-btn .ico { font-size: 17px; }
+      .mob-nav-btn.active {
+        color: var(--success-fg);
+        background: var(--success-bg);
+        font-weight: 700;
+      }
+      .toast { bottom: 82px; }
+    }
+
     @media (max-width: 600px) {
       .brand h1 { font-size: 14px; }
       .toast { left: 14px; right: 14px; max-width: none; }
+    }
+    @media (max-width: 480px) {
+      body { overflow-x: hidden; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .stat-box { padding: 11px; }
+      .stat-box strong { font-size: 17px; }
+      .modal { padding: 14px; }
     }
   </style>
 </head>
@@ -538,6 +647,18 @@
     <div id="tabContent"></div>
   </main>
 
+  <!-- MOBILE BOTTOM NAV & MORE DRAWER -->
+  <nav class="mobile-bottom-nav hidden" id="mobileBottomNav"></nav>
+  <div id="moreDrawerBackdrop" class="drawer-backdrop hidden">
+    <div class="drawer-sheet">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding-bottom:8px; border-bottom:1px solid var(--border);">
+        <strong style="font-size:15px;">অন্যান্য মেনু</strong>
+        <button class="btn btn-outline btn-sm" type="button" id="closeDrawerBtn">✕</button>
+      </div>
+      <div class="drawer-grid" id="moreDrawerGrid"></div>
+    </div>
+  </div>
+
   <!-- MODAL -->
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div class="modal">
@@ -573,6 +694,7 @@
       finalSubjectFilter: "",
       tabLoadSeq: 0,
       loadingCount: 0,
+      charts: { bar: null, donut: null },
       step1Pending: null,
       meta: {
         categories: DEFAULT_CATEGORIES,
@@ -673,15 +795,24 @@
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("bf_theme", next);
       $("themeToggleBtn").textContent = next === "dark" ? "☀️ লাইট" : "🌙 ডার্ক";
+      if (state.session && state.activeTab === "dashboard") loadTab("dashboard");
     });
 
     /* API Helpers */
+    function destroyDashCharts() {
+      if (state.charts.bar) { try { state.charts.bar.destroy(); } catch (e) {} state.charts.bar = null; }
+      if (state.charts.donut) { try { state.charts.donut.destroy(); } catch (e) {} state.charts.donut = null; }
+    }
+
     function forceLogout(msg) {
+      destroyDashCharts();
       sessionStorage.removeItem(SESSION_KEY);
       state.session = null;
       state.step1Pending = null;
       state.cache = {};
       closeModal();
+      $("moreDrawerBackdrop").classList.add("hidden");
+      $("mobileBottomNav").classList.add("hidden");
       $("appSection").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       $("loginSection").classList.remove("hidden");
@@ -893,22 +1024,83 @@
       await Promise.all([refreshMeta(), loadTab("dashboard")]);
     }
 
+    const TAB_META = {
+      dashboard:     { ico: "📊", short: "ড্যাশবোর্ড" },
+      members:       { ico: "👥", short: "সদস্য" },
+      transactions:  { ico: "💳", short: "লেনদেন" },
+      committee:     { ico: "🏛️", short: "কমিটি" },
+      donors:        { ico: "🤝", short: "দাতা" },
+      distributions: { ico: "🎁", short: "বিতরণ" },
+      projects:      { ico: "📋", short: "প্রজেক্ট" },
+      settings:      { ico: "⚙️", short: "সেটিংস" },
+      users:         { ico: "🛡️", short: "ইউজার" },
+      audit:         { ico: "📜", short: "অডিট লগ" },
+      profile:       { ico: "🔑", short: "প্রোফাইল" }
+    };
+
+    function closeMoreDrawer() {
+      $("moreDrawerBackdrop").classList.add("hidden");
+    }
+    $("closeDrawerBtn").addEventListener("click", closeMoreDrawer);
+    $("moreDrawerBackdrop").addEventListener("click", (e) => {
+      if (e.target === $("moreDrawerBackdrop")) closeMoreDrawer();
+    });
+
+    function switchToTab(tabId) {
+      closeMoreDrawer();
+      state.activeTab = tabId;
+      renderNav();
+      loadTab(tabId);
+    }
+
     function renderNav() {
-      const tabs = getAllowedTabs(state.session.user.role);
+      const role = state.session.user.role;
+      const tabs = getAllowedTabs(role);
       $("navTabs").innerHTML = tabs.map(t =>
         `<button class="nav-tab ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`
       ).join("");
       $("navTabs").querySelectorAll(".nav-tab").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.activeTab = btn.dataset.tab;
-          renderNav();
-          loadTab(state.activeTab);
-        });
+        btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
       });
+
+      // Mobile Bottom Navigation
+      const mobBar = $("mobileBottomNav");
+      mobBar.classList.remove("hidden");
+      let primaryIds;
+      if (role === "Cashier") primaryIds = ["dashboard", "transactions", "profile"];
+      else if (role === "User") primaryIds = ["dashboard", "members", "distributions", "projects", "profile"];
+      else primaryIds = ["dashboard", "members", "transactions", "distributions"];
+
+      const primaryTabs = primaryIds.map(id => tabs.find(t => t.id === id)).filter(Boolean);
+      const primarySet = new Set(primaryTabs.map(t => t.id));
+      const moreTabs = tabs.filter(t => !primarySet.has(t.id));
+      const isMoreActive = moreTabs.some(t => t.id === state.activeTab);
+
+      mobBar.innerHTML = primaryTabs.map(t => {
+        const m = TAB_META[t.id] || { ico: "•", short: t.label };
+        return `<button class="mob-nav-btn ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${m.ico}</span><span>${m.short}</span></button>`;
+      }).join("") + (moreTabs.length ? `<button class="mob-nav-btn ${isMoreActive ? "active" : ""}" id="mobMoreBtn"><span class="ico">☰</span><span>আরও</span></button>` : "");
+
+      mobBar.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
+      });
+
+      const moreBtn = $("mobMoreBtn");
+      if (moreBtn) {
+        $("moreDrawerGrid").innerHTML = moreTabs.map(t => {
+          const m = TAB_META[t.id] || { ico: "•", short: t.label };
+          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${m.ico}</span><span>${m.short}</span></button>`;
+        }).join("");
+        $("moreDrawerGrid").querySelectorAll("[data-tab]").forEach(btn => {
+          btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
+        });
+        moreBtn.addEventListener("click", () => $("moreDrawerBackdrop").classList.remove("hidden"));
+      }
     }
 
     async function loadTab(tab) {
       const seq = ++state.tabLoadSeq;
+      destroyDashCharts();
       const container = $("tabContent");
       container.innerHTML = `<div class="card fade-in" style="text-align:center; padding:32px; color:var(--text-muted);">তথ্য লোড হচ্ছে...</div>`;
       try {
@@ -928,6 +1120,7 @@
         if (seq !== state.tabLoadSeq) return;
         container.innerHTML = "";
         while (temp.firstChild) container.appendChild(temp.firstChild);
+        if (typeof temp._afterMount === "function") temp._afterMount();
         container.classList.remove("fade-in");
         void container.offsetWidth;
         container.classList.add("fade-in");
@@ -941,29 +1134,201 @@
       }
     }
 
-    /* 1. Dashboard */
+    /* 1. Rich Executive Dashboard with Interactive Charts */
     async function renderDashboard(el) {
-      const d = await apiGet("dashboard");
+      const role = state.session.user.role;
+      const allowedIds = getAllowedTabs(role).map(t => t.id);
+
+      const [d, rep, don, txRes, projRes, draftRes] = await Promise.all([
+        apiGet("dashboard"),
+        apiGet("reports").catch(() => ({ monthly: [] })),
+        apiGet("donors").catch(() => ({ total: 0 })),
+        apiGet("transactions", { limit: 5 }).catch(() => ({ items: [] })),
+        apiPost({ action: "get_projects" }).catch(() => ({ projects: [] })),
+        apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
+      ]);
+
       const f = d.financial || {}, m = d.members || {}, c = d.counts || {}, a = d.accounts || {};
+      const projects = projRes.projects || projRes.list || [];
+      const completedProj = projects.filter(p => p.status === "Completed").length;
+      const pendingDrafts = (draftRes.drafts || []).filter(dr => dr.status !== "নিশ্চিত (Confirmed)").length;
+      const recentTx = (txRes.items || []).slice(0, 5);
+      const recentProjs = projects.slice(0, 5);
+
       el.innerHTML = `
         <div class="stats-grid">
-          <div class="stat-box"><small>নিট ফান্ড</small><strong>${fmtMoney(f.netFund)}</strong></div>
+          <div class="stat-box"><small>বর্তমান নিট ফান্ড</small><strong>${fmtMoney(f.netFund)}</strong></div>
           <div class="stat-box"><small>মোট আয়</small><strong>${fmtMoney(f.totalIncome)}</strong></div>
           <div class="stat-box red"><small>মোট ব্যয়</small><strong>${fmtMoney(f.totalExpense)}</strong></div>
-          <div class="stat-box"><small>সক্রিয় / নিষ্ক্রিয় সদস্য</small><strong>${m.active || 0} / ${m.inactive || 0}</strong></div>
-          <div class="stat-box"><small>উপকারভোগী</small><strong>${c.beneficiaries || 0} জন</strong></div>
-          <div class="stat-box"><small>মোট লেনদেন</small><strong>${c.transactions || 0} টি</strong></div>
+          <div class="stat-box">
+            <small>চলতি মাসের নিট (${esc(f.reportMonth || "-")})</small>
+            <strong>${fmtMoney(f.monthlyNet)}</strong>
+            <small style="margin-top:3px;font-size:11px;">আয়: ${fmtMoney(f.monthlyIncome)} | ব্যয়: ${fmtMoney(f.monthlyExpense)}</small>
+          </div>
+          <div class="stat-box"><small>সদস্য (সক্রিয় / নিষ্ক্রিয়)</small><strong>${m.active || 0} / ${m.inactive || 0}</strong></div>
+          <div class="stat-box"><small>মোট দাতা</small><strong>${don.total || 0} জন</strong></div>
+          <div class="stat-box"><small>প্রজেক্ট (মোট / সম্পন্ন)</small><strong>${projects.length} / ${completedProj}</strong></div>
+          <div class="stat-box"><small>উপকারভোগী (চূড়ান্ত + খসড়া)</small><strong>${c.beneficiaries || 0} + ${pendingDrafts}</strong></div>
         </div>
+
+        <div class="charts-grid">
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-head"><h3>📊 মাসিক আয় বনাম ব্যয় (${esc(rep.selectedYear || "")})</h3></div>
+            <div class="chart-box"><canvas id="dashBarChart"></canvas></div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-head"><h3>🍩 তহবিল ও অ্যাকাউন্ট অনুপাত</h3></div>
+            <div class="chart-box"><canvas id="dashDonutChart"></canvas></div>
+          </div>
+        </div>
+
         <div class="card">
-          <div class="card-head"><h3>অ্যাকাউন্ট ভিত্তিক স্থিতি (${esc(f.reportMonth || "")})</h3><span class="badge badge-green">${esc(a.auditStatus || "OK")}</span></div>
+          <div class="card-head"><h3>অ্যাকাউন্ট ভিত্তিক স্থিতি (${esc(f.reportMonth || "")})</h3><span class="badge badge-green">${esc(a.auditStatus || "হিসাব মিলেছে")}</span></div>
           <div class="stats-grid" style="margin-bottom:0">
             <div class="stat-box"><small>ক্যাশ</small><strong>${fmtMoney(a.Cash)}</strong></div>
             <div class="stat-box"><small>বিকাশ</small><strong>${fmtMoney(a.Bkash)}</strong></div>
             <div class="stat-box"><small>নগদ</small><strong>${fmtMoney(a.Nagad)}</strong></div>
             <div class="stat-box"><small>রকেট</small><strong>${fmtMoney(a.Rocket)}</strong></div>
             <div class="stat-box"><small>ব্যাংক</small><strong>${fmtMoney(a.Bank)}</strong></div>
+            <div class="stat-box"><small>অন্যান্য</small><strong>${fmtMoney(a.Others)}</strong></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-head">
+              <h3>💳 সাম্প্রতিক ৫টি লেনদেন</h3>
+              ${allowedIds.includes("transactions") ? `<button class="btn btn-outline btn-sm" id="dashGoTxBtn">সব দেখুন →</button>` : ""}
+            </div>
+            <div class="mini-list">
+              ${recentTx.length ? recentTx.map(tx => `
+                <div class="mini-row">
+                  <div>
+                    <div style="font-weight:600;">${esc(tx.category || "-")}</div>
+                    <small style="color:var(--text-muted);">${esc(tx.date)} • ${esc(tx.method || "-")}</small>
+                  </div>
+                  <div style="text-align:right;">
+                    <span class="badge ${tx.type === "Income" ? "badge-green" : "badge-red"}">${esc(tx.type)}</span>
+                    <div style="font-weight:700; margin-top:2px;">${fmtMoney(tx.amount)}</div>
+                  </div>
+                </div>`).join("") : `<small style="color:var(--text-muted);">কোনো সাম্প্রতিক লেনদেন নেই।</small>`}
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-head">
+              <h3>📋 প্রজেক্ট সারসংক্ষেপ</h3>
+              ${allowedIds.includes("projects") ? `<button class="btn btn-outline btn-sm" id="dashGoProjBtn">সব দেখুন →</button>` : ""}
+            </div>
+            <div class="mini-list">
+              ${recentProjs.length ? recentProjs.map(p => {
+                const isComp = p.status === "Completed";
+                const bCls = isComp ? "badge-green" : (p.status === "Active" ? "badge-warn" : "badge-red");
+                const cnt = isComp ? (p.finalCount || 0) : (p.draftCount || 0);
+                return `
+                  <div class="mini-row">
+                    <div>
+                      <div style="font-weight:600;">${esc(p.projectName)}</div>
+                      <small style="color:var(--text-muted);">${esc(p.projectId)} • ${esc(p.targetDate || "-")}</small>
+                    </div>
+                    <div style="text-align:right;">
+                      <span class="badge ${bCls}">${esc(p.status)}</span>
+                      <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${cnt} জন গ্রহীতা</div>
+                    </div>
+                  </div>`;
+              }).join("") : `<small style="color:var(--text-muted);">কোনো প্রজেক্ট পাওয়া যায়নি।</small>`}
+            </div>
           </div>
         </div>`;
+
+      const goTx = el.querySelector("#dashGoTxBtn");
+      if (goTx) goTx.addEventListener("click", () => switchToTab("transactions"));
+      const goProj = el.querySelector("#dashGoProjBtn");
+      if (goProj) goProj.addEventListener("click", () => switchToTab("projects"));
+
+      el._afterMount = () => {
+        if (typeof Chart === "undefined") return;
+        destroyDashCharts();
+
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const tickColor = isDark ? "#98aea5" : "#5a6d66";
+        const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
+        const legendColor = isDark ? "#e8f1ed" : "#16221e";
+
+        const bnMoShort = ["জানু", "ফেব্রু", "মার্চ", "এপ্রি", "মে", "জুন", "জুলা", "আগ", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
+        const monthly = rep.monthly || [];
+        const labels = monthly.length ? monthly.map(x => bnMoShort[(x.month || 1) - 1] || x.ym) : bnMoShort;
+        const incData = monthly.length ? monthly.map(x => Number(x.totalIncome || 0)) : new Array(12).fill(0);
+        const expData = monthly.length ? monthly.map(x => Number(x.expense || 0)) : new Array(12).fill(0);
+
+        const barCtx = document.getElementById("dashBarChart");
+        if (barCtx) {
+          state.charts.bar = new Chart(barCtx, {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [
+                { label: "আয় (৳)", data: incData, backgroundColor: "#037053", borderRadius: 4 },
+                { label: "ব্যয় (৳)", data: expData, backgroundColor: "#E62429", borderRadius: 4 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { labels: { color: legendColor, boxWidth: 12 } },
+                tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtMoney(ctx.parsed.y)}` } }
+              },
+              scales: {
+                x: { ticks: { color: tickColor }, grid: { display: false } },
+                y: { ticks: { color: tickColor, callback: v => "৳" + Number(v).toLocaleString("en-IN") }, grid: { color: gridColor } }
+              }
+            }
+          });
+        }
+
+        const accItems = [
+          ["ক্যাশ", Number(a.Cash || 0), "#037053"],
+          ["বিকাশ", Number(a.Bkash || 0), "#E2136E"],
+          ["নগদ", Number(a.Nagad || 0), "#F6921E"],
+          ["রকেট", Number(a.Rocket || 0), "#8C3494"],
+          ["ব্যাংক", Number(a.Bank || 0), "#1D4ED8"],
+          ["অন্যান্য", Number(a.Others || 0), "#64748B"]
+        ];
+        const accTotal = accItems.reduce((s, x) => s + Math.max(0, x[1]), 0);
+        const donutCtx = document.getElementById("dashDonutChart");
+        if (donutCtx) {
+          state.charts.donut = new Chart(donutCtx, {
+            type: "doughnut",
+            data: {
+              labels: accItems.map(x => x[0]),
+              datasets: [{
+                data: accItems.map(x => Math.max(0, x[1])),
+                backgroundColor: accItems.map(x => x[2]),
+                borderWidth: 2,
+                borderColor: isDark ? "#13201b" : "#ffffff"
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: "60%",
+              plugins: {
+                legend: { position: "bottom", labels: { color: legendColor, boxWidth: 11, padding: 10 } },
+                tooltip: {
+                  callbacks: {
+                    label: ctx => {
+                      const val = ctx.parsed || 0;
+                      const pct = accTotal > 0 ? ((val / accTotal) * 100).toFixed(1) : "0.0";
+                      return `${ctx.label}: ${fmtMoney(val)} (${pct}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+      };
     }
 
     /* 2. Members (Auto ID + 5-Month Cancel Rule + Filters & Dynamic Serial) */
