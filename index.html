@@ -99,6 +99,13 @@
       display: inline-flex; align-items: center; gap: 5px;
     }
     .icon-btn:hover { background: rgba(255,255,255,0.25); }
+    .icon-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+      border-color: #fff;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    }
     .icon-btn.danger { background: var(--accent); border-color: var(--accent); }
     .notif-badge {
       position: absolute;
@@ -116,14 +123,6 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.28);
       pointer-events: none;
     }
-    .nav-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 18px; height: 18px; padding: 0 5px;
-      border-radius: 999px;
-      background: var(--accent); color: #fff;
-      font-size: 10.5px; font-weight: 700; line-height: 1;
-    }
-    .nav-tab.active .nav-badge { background: #fff; color: var(--accent); }
     .bf-ico { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
     @keyframes bfSpin { to { transform: rotate(360deg); } }
     .bf-spin .bf-ico { animation: bfSpin 0.8s linear infinite; }
@@ -669,6 +668,8 @@
     }
     .inbox-row.unread .inbox-preview { color: var(--text); font-weight: 500; }
     .inbox-meta { text-align: right; white-space: nowrap; }
+    .inbox-meta-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+    .msg-del-row-btn { padding: 4px 7px; line-height: 1; }
     .inbox-time { font-size: 11.5px; color: var(--text-muted); display: block; }
     .inbox-row.unread .inbox-time { color: var(--success-fg); font-weight: 700; }
     .msg-detail-meta {
@@ -696,9 +697,33 @@
     @media (max-width: 600px) {
       .inbox-row { grid-template-columns: auto 1fr; align-items: flex-start; padding: 12px; }
       .inbox-meta { grid-column: 2; text-align: left; margin-top: 2px; }
+      .inbox-meta-actions { justify-content: flex-start; }
       .msg-detail-meta { grid-template-columns: 1fr; }
       .msg-actions-bar { flex-direction: column; align-items: stretch; }
       .msg-quick-contact .btn { flex: 1; }
+    }
+
+    /* Searchable Donor Selector Combo */
+    .donor-combo-wrap { position: relative; }
+    .donor-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      max-height: 210px; overflow-y: auto; z-index: 75;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; box-shadow: var(--shadow);
+    }
+    .donor-opt {
+      padding: 8px 11px; cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 13px;
+    }
+    .donor-opt:last-child { border-bottom: none; }
+    .donor-opt:hover { background: var(--surface-2); }
+    .donor-linked-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 6px; padding: 3px 9px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success-fg);
+      font-size: 11.5px; font-weight: 600;
     }
 
     @media (max-width: 600px) {
@@ -900,6 +925,7 @@
       meta: {
         categories: DEFAULT_CATEGORIES,
         members: [],
+        donors: [],
         lists: {
           para: [],
           beneficiaryCategories: ["বিধবা", "অসহায়", "দরিদ্র", "অতি দরিদ্র", "অসুস্থ", "প্রতিবন্ধী", "এতিম", "দিনমজুর", "মানসিক সমস্যা", "অন্যান্য"],
@@ -1004,7 +1030,8 @@
         ? state.meta.lists.transactionCategories.slice()
         : ((state.meta.categories && state.meta.categories.length) ? state.meta.categories.slice() : DEFAULT_CATEGORIES.slice());
       // Member Contribution সবসময় প্রথম/ডিফল্ট অপশন হিসেবে থাকবে
-      const ordered = ["Member Contribution"].concat(rawCats.filter(c => c !== "Member Contribution"));
+      const restCats = rawCats.filter(c => c !== "Member Contribution" && c !== "Donation / অনুদান");
+      const ordered = ["Member Contribution", "Donation / অনুদান"].concat(restCats);
       if (includeManual && !ordered.some(c => c === "Others" || c === "অন্যান্য")) ordered.push("অন্যান্য");
       const sel = selectedCat || "Member Contribution";
       const inList = ordered.includes(sel);
@@ -1130,10 +1157,6 @@
         badge.textContent = label;
         badge.classList.toggle("hidden", !canSee || n <= 0);
       }
-      document.querySelectorAll("[data-msg-badge]").forEach(el => {
-        el.textContent = label;
-        el.classList.toggle("hidden", !canSee || n <= 0);
-      });
     }
 
     /* Theme */
@@ -1209,6 +1232,7 @@
       $("moreDrawerBackdrop").classList.add("hidden");
       $("mobileBottomNav").classList.add("hidden");
       $("appSection").classList.add("hidden");
+      $("inboxBtn").classList.remove("active");
       $("inboxBtn").classList.add("hidden");
       $("refreshBtn").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
@@ -1283,6 +1307,7 @@
         const res = await apiPost({ action: "get_admin_meta" });
         state.meta.categories = res.categories || DEFAULT_CATEGORIES;
         state.meta.members = res.members || [];
+        if (Array.isArray(res.donors)) state.meta.donors = res.donors;
         if (res.lists) state.meta.lists = res.lists;
         if (res.unreadCount !== undefined && isPrivilegedInboxRole()) {
           updateUnreadBadge(res.unreadCount);
@@ -1435,10 +1460,8 @@
         { id: "projects", label: `${icon("projects", 15)} প্রজেক্ট` }
       ];
       if (role === "Viewer") return baseTabs;
-      const badgeHtml = `<span class="nav-badge ${state.unreadCount > 0 ? "" : "hidden"}" data-msg-badge="1">${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>`;
       if (role === "Owner") {
         return baseTabs.concat([
-          { id: "messages", label: `${icon("mail", 15)} বার্তা ${badgeHtml}` },
           { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
           { id: "users", label: `${icon("shield", 15)} ইউজার` },
           { id: "audit", label: `${icon("audit", 15)} অডিট লগ` },
@@ -1447,7 +1470,6 @@
       }
       if (role === "Admin") {
         return baseTabs.concat([
-          { id: "messages", label: `${icon("mail", 15)} বার্তা ${badgeHtml}` },
           { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
           { id: "users", label: `${icon("shield", 15)} ইউজার` },
           { id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }
@@ -1505,7 +1527,6 @@
       donors:        { ico: "donors", short: "দাতা" },
       distributions: { ico: "distributions", short: "বিতরণ" },
       projects:      { ico: "projects", short: "প্রজেক্ট" },
-      messages:      { ico: "mail", short: "বার্তা" },
       settings:      { ico: "settings", short: "সেটিংস" },
       users:         { ico: "shield", short: "ইউজার" },
       audit:         { ico: "audit", short: "অডিট লগ" },
@@ -1530,6 +1551,8 @@
     function renderNav() {
       const role = state.session.user.role;
       const tabs = getAllowedTabs(role);
+      const inboxBtn = $("inboxBtn");
+      if (inboxBtn) inboxBtn.classList.toggle("active", state.activeTab === "messages");
       $("navTabs").innerHTML = tabs.map(t =>
         `<button class="nav-tab ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`
       ).join("");
@@ -1558,16 +1581,9 @@
 
       const moreBtn = $("mobMoreBtn");
       if (moreBtn) {
-        if (isPrivilegedInboxRole()) {
-          const bLbl = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
-          moreBtn.insertAdjacentHTML("beforeend", `<span class="notif-badge ${state.unreadCount > 0 ? "" : "hidden"}" data-msg-badge="1">${bLbl}</span>`);
-        }
         $("moreDrawerGrid").innerHTML = moreTabs.map(t => {
           const m = TAB_META[t.id] || { ico: "dashboard", short: t.label };
-          const dBadge = (t.id === "messages" && isPrivilegedInboxRole())
-            ? `<span class="nav-badge ${state.unreadCount > 0 ? "" : "hidden"}" style="margin-top:2px;" data-msg-badge="1">${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>`
-            : "";
-          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 20)}</span><span>${m.short}</span>${dBadge}</button>`;
+          return `<button class="drawer-item ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}"><span class="ico">${icon(m.ico, 20)}</span><span>${m.short}</span></button>`;
         }).join("");
         $("moreDrawerGrid").querySelectorAll("[data-tab]").forEach(btn => {
           btn.addEventListener("click", () => switchToTab(btn.dataset.tab));
@@ -1628,6 +1644,361 @@
       }
     }
 
+    /* Shared A4 Multi-Page PDF Engine (logo.svg Watermark + Centered Footer Bar) */
+    let _pdfLogoCache = null;
+
+    function svgTextToPng(svgText, sizePx, alpha) {
+      return new Promise((resolve) => {
+        try {
+          const parser = new DOMParser();
+          const xmlDoc = parser.parseFromString(svgText, "image/svg+xml");
+          const svgEl = xmlDoc.querySelector("svg");
+          if (!svgEl) return resolve("");
+          if (!svgEl.getAttribute("xmlns")) svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          svgEl.setAttribute("width", String(sizePx));
+          svgEl.setAttribute("height", String(sizePx));
+          const serialized = new XMLSerializer().serializeToString(svgEl);
+          const svgDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(serialized);
+
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement("canvas");
+              canvas.width = sizePx;
+              canvas.height = sizePx;
+              const ctx = canvas.getContext("2d");
+              ctx.clearRect(0, 0, sizePx, sizePx);
+              ctx.globalAlpha = typeof alpha === "number" ? alpha : 1;
+              ctx.drawImage(img, 0, 0, sizePx, sizePx);
+              resolve(canvas.toDataURL("image/png"));
+            } catch (err) {
+              resolve(svgDataUri);
+            }
+          };
+          img.onerror = () => resolve("");
+          img.src = svgDataUri;
+        } catch (e) {
+          resolve("");
+        }
+      });
+    }
+
+    async function getPdfLogoAssets() {
+      if (_pdfLogoCache && _pdfLogoCache.wmPng) return _pdfLogoCache;
+      let svgText = "";
+      const tryPaths = ["../logo.svg", "./logo.svg", "/logo.svg"];
+      for (const p of tryPaths) {
+        try {
+          const r = await fetch(p, { cache: "force-cache" });
+          if (r.ok) {
+            const txt = await r.text();
+            if (txt && txt.includes("<svg")) {
+              svgText = txt;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (!svgText) {
+        const imgFallback = await new Promise((resolve) => {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => {
+            try {
+              const makePng = (sz, a) => {
+                const c = document.createElement("canvas");
+                c.width = sz; c.height = sz;
+                const ctx = c.getContext("2d");
+                ctx.globalAlpha = a;
+                ctx.drawImage(im, 0, 0, sz, sz);
+                return c.toDataURL("image/png");
+              };
+              resolve({ logoPng: makePng(220, 1), wmPng: makePng(700, 0.07) });
+            } catch (e) {
+              resolve({ logoPng: "", wmPng: "" });
+            }
+          };
+          im.onerror = () => resolve({ logoPng: "", wmPng: "" });
+          im.src = "../logo.svg";
+        });
+        if (imgFallback.wmPng) _pdfLogoCache = imgFallback;
+        return imgFallback;
+      }
+
+      const [logoPng, wmPng] = await Promise.all([
+        svgTextToPng(svgText, 220, 1),
+        svgTextToPng(svgText, 700, 0.07)
+      ]);
+      const out = { logoPng, wmPng };
+      if (wmPng) _pdfLogoCache = out;
+      return out;
+    }
+
+    async function exportAdminA4Pdf(opts) {
+      if (typeof html2canvas === "undefined" || !window.jspdf || !window.jspdf.jsPDF) {
+        return showToast("PDF লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করুন।", true);
+      }
+
+      const btn = opts.button || null;
+      const origHtml = btn ? btn.innerHTML : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "PDF তৈরি হচ্ছে...";
+      }
+
+      let iframe = null;
+      try {
+        const assets = await getPdfLogoAssets();
+        const orient = opts.orientation === "landscape" ? "landscape" : "portrait";
+        const isLand = orient === "landscape";
+        const pageW = isLand ? 1123 : 794;
+        const pageH = isLand ? 794 : 1123;
+        const padX = isLand ? 30 : 34;
+        const padY = isLand ? 24 : 28;
+        const innerW = pageW - padX * 2;
+        const innerH = pageH - padY * 2;
+
+        // 40% অফ পেজ প্রস্থে ওয়াটারমার্ক গাণিতিক কেন্দ্রস্থলে বসানো (opacity 0.07 PNG-এ বেকড)
+        const wmSize = Math.round(pageW * 0.40);
+        const wmLeft = Math.round((pageW - wmSize) / 2);
+        const wmTop = Math.round((pageH - wmSize) / 2);
+
+        const todayStr = toBnDigits(new Date().toLocaleDateString("bn-BD"));
+        const hdrLogo = assets.logoPng
+          ? `<img src="${assets.logoPng}" alt="" style="width:48px;height:48px;object-fit:contain;border-radius:50%;display:block;margin:0 auto;" />`
+          : "&nbsp;";
+        const wmTag = assets.wmPng
+          ? `<img src="${assets.wmPng}" alt="" class="bfp-wm" style="left:${wmLeft}px;top:${wmTop}px;width:${wmSize}px;height:${wmSize}px;" />`
+          : "";
+
+        const kpiList = opts.kpis || [];
+        const kpisHtml = kpiList.length ? `
+          <table class="bfp-kpi-tbl">
+            <tr>
+              ${kpiList.map(k => `
+                <td style="background:${k.bg || "rgba(248,250,252,0.85)"};width:${(100 / kpiList.length).toFixed(2)}%;">
+                  <div class="bfp-kpi-lbl">${esc(k.label)}</div>
+                  <div class="bfp-kpi-val" style="color:${k.color || "#0f172a"};">${k.valueHtml}</div>
+                </td>`).join("")}
+            </tr>
+          </table>` : "";
+
+        const headerFullHtml = `
+          <div class="bfp-hdr-card">
+            <table class="bfp-hdr-tbl">
+              <tr>
+                <td style="width:62px;text-align:center;vertical-align:middle;">${hdrLogo}</td>
+                <td style="text-align:center;vertical-align:middle;padding:2px 6px;">
+                  <div class="bfp-hdr-title">${esc(opts.title || "বাঁশহাটা ফাউন্ডেশন — রিপোর্ট")}</div>
+                  <div class="bfp-hdr-sub">${opts.filterText ? `ফিল্টার: ${esc(opts.filterText)} &nbsp;|&nbsp; ` : ""}তারিখ: ${esc(todayStr)}</div>
+                </td>
+                <td style="width:62px;">&nbsp;</td>
+              </tr>
+            </table>
+          </div>
+          ${kpisHtml}
+          ${opts.preTableHtml || ""}`;
+
+        const headerMiniHtml = `
+          <table class="bfp-mini-hdr">
+            <tr>
+              <td style="font-size:12.5px;font-weight:700;color:#024B37;vertical-align:middle;">${esc(opts.title || "বাঁশহাটা ফাউন্ডেশন — রিপোর্ট")} ${opts.filterText ? `<span style="font-size:10px;color:#475569;font-weight:500;">(${esc(opts.filterText)})</span>` : ""}</td>
+              <td style="text-align:right;font-size:10px;color:#475569;white-space:nowrap;vertical-align:middle;">তারিখ: ${esc(todayStr)}</td>
+            </tr>
+          </table>`;
+
+        const footerLeft = opts.footerLeft || "বাঁশহাটা ফাউন্ডেশন • অ্যাডমিন রিপোর্ট";
+        const makeFooterHtml = (pNum, pTot) => `
+          <div class="bfp-foot">
+            <div class="bfp-foot-line"></div>
+            <div class="bfp-foot-bar">
+              <span class="bfp-foot-left">${esc(footerLeft)}</span>
+              <span class="bfp-foot-right">পৃষ্ঠা ${toBnDigits(pNum)} / ${toBnDigits(pTot)}</span>
+            </div>
+          </div>`;
+
+        iframe = document.createElement("iframe");
+        iframe.style.cssText = `position:fixed;top:-20000px;left:-20000px;width:${pageW}px;height:${pageH}px;border:0;background:#fff;pointer-events:none;`;
+        document.body.appendChild(iframe);
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();
+        doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+          <style>
+            @page { size: A4 ${orient}; margin: 0; }
+            html, body { margin: 0; padding: 0; background: #ffffff; font-family: "Hind Siliguri", Arial, sans-serif; color: #1e293b; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            * { box-sizing: border-box; letter-spacing: normal; }
+            .bfp-page { position: relative; width: ${pageW}px; height: ${pageH}px; padding: ${padY}px ${padX}px; background: #ffffff; overflow: hidden; }
+            .bfp-wm { position: absolute; pointer-events: none; z-index: 0; object-fit: contain; }
+            .bfp-inner { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; }
+            .bfp-hdr-card { border: 1px solid #d1dfd9; border-top: 4px solid #024B37; background: rgba(247, 251, 249, 0.9); padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; }
+            .bfp-hdr-tbl { width: 100%; border-collapse: collapse; }
+            .bfp-hdr-title { font-size: 18px; font-weight: 700; color: #024B37; line-height: 1.25; }
+            .bfp-hdr-sub { font-size: 11px; color: #475569; margin-top: 3px; line-height: 1.3; }
+            .bfp-kpi-tbl { width: 100%; border-collapse: collapse; margin-bottom: 9px; font-size: 11px; table-layout: fixed; }
+            .bfp-kpi-tbl td { border: 1px solid #cbd5e1; padding: 7px 6px; text-align: center; vertical-align: middle; }
+            .bfp-kpi-lbl { font-size: 10.5px; color: #475569; line-height: 1.25; margin-bottom: 2px; }
+            .bfp-kpi-val { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+            .bfp-mini-hdr { width: 100%; border-collapse: collapse; border-bottom: 2px solid #024B37; margin-bottom: 8px; padding-bottom: 4px; }
+            .bfp-mini-hdr td { padding: 4px 0 6px; }
+            .bfp-sec-lbl { font-size: 11.5px; font-weight: 700; color: #024B37; margin: 4px 0 5px; border-left: 3px solid #024B37; padding-left: 7px; line-height: 1.3; }
+            .bfp-tbl { width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed; word-wrap: break-word; background: transparent; }
+            .bfp-tbl th { border: 1px solid #024B37; background: #024B37; color: #ffffff; padding: 7px 6px; vertical-align: middle; line-height: 1.28; font-weight: 700; }
+            .bfp-tbl td { border: 1px solid #cbd5e1; padding: 6px 6px; vertical-align: middle; line-height: 1.3; }
+            .bfp-tbl tr:nth-child(even) td { background: rgba(248, 250, 252, 0.72); }
+            .bfp-tbl tr:nth-child(odd) td { background: rgba(255, 255, 255, 0.52); }
+            .bfp-tbl tr.bfp-tot-row td { background: rgba(216, 243, 220, 0.88); font-weight: 700; color: #0f172a; }
+            .bfp-foot { margin-top: auto; padding-top: 14px; width: 100%; }
+            .bfp-foot-line { height: 2px; background: #E62429; opacity: 0.9; }
+            .bfp-foot-bar { background: #024B37; color: #ffffff; padding: 9px 15px 10px 15px; border-radius: 0 0 6px 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+            .bfp-foot-left, .bfp-foot-right { display: flex; align-items: center; font-size: 10.5px; line-height: 1.2; color: #ffffff; white-space: nowrap; padding-bottom: 1px; }
+            .bfp-foot-right { font-weight: 700; }
+          </style>
+        </head><body><div id="measureBox" style="width:${innerW}px;"></div><div id="pagesRoot"></div></body></html>`);
+        doc.close();
+
+        await new Promise((resolve) => {
+          const done = () => setTimeout(resolve, 140);
+          if (doc.fonts && doc.fonts.ready) {
+            const ft = setTimeout(done, 2200);
+            doc.fonts.ready.then(() => { clearTimeout(ft); done(); });
+          } else {
+            setTimeout(done, 300);
+          }
+        });
+
+        const rowHtmls = opts.rowHtmls || [];
+        const theadHtml = opts.theadHtml || "";
+        const postHtml = opts.postTableHtml || "";
+        const mBox = doc.getElementById("measureBox");
+        mBox.innerHTML = `
+          <div id="mHdrFull" style="display:flow-root;">${headerFullHtml}</div>
+          <div id="mHdrMini" style="display:flow-root;">${headerMiniHtml}</div>
+          <div id="mPost" style="display:flow-root;">${postHtml}</div>
+          <div id="mFoot" style="display:flow-root;">${makeFooterHtml(1, 1)}</div>
+          ${theadHtml ? `<table class="bfp-tbl">${theadHtml}<tbody id="mRows">${rowHtmls.join("")}</tbody></table>` : ""}`;
+
+        const hFull = doc.getElementById("mHdrFull").offsetHeight;
+        const hMini = doc.getElementById("mHdrMini").offsetHeight;
+        const hPost = postHtml ? doc.getElementById("mPost").offsetHeight + 10 : 0;
+        const hFoot = doc.getElementById("mFoot").offsetHeight + 14;
+        const theadEl = mBox.querySelector("thead");
+        const hThead = theadEl ? theadEl.offsetHeight : 0;
+        const mRowsEl = doc.getElementById("mRows");
+        const rowHeights = mRowsEl ? Array.from(mRowsEl.querySelectorAll("tr")).map(tr => tr.offsetHeight) : [];
+
+        const chunks = [];
+        let iPtr = 0;
+        let lastAvail = innerH - hFull - hThead - hFoot;
+        let lastUsed = 0;
+
+        if (!rowHtmls.length) {
+          chunks.push([]);
+          lastUsed = 0;
+        } else {
+          while (iPtr < rowHtmls.length) {
+            const isFirst = chunks.length === 0;
+            const avail = innerH - (isFirst ? hFull : hMini) - hThead - hFoot;
+            const cur = [];
+            let used = 0;
+            while (iPtr < rowHtmls.length) {
+              const rh = rowHeights[iPtr] || 28;
+              if (cur.length > 0 && used + rh > avail) break;
+              cur.push(iPtr);
+              used += rh;
+              iPtr++;
+            }
+            chunks.push(cur);
+            lastAvail = avail;
+            lastUsed = used;
+          }
+        }
+
+        const postOnLast = Boolean(postHtml) && (hPost <= (lastAvail - lastUsed));
+        const extraPostPage = Boolean(postHtml) && !postOnLast;
+        const totalPages = chunks.length + (extraPostPage ? 1 : 0);
+
+        let pagesHtml = chunks.map((rowIdxs, p) => {
+          const isLastChunk = p === chunks.length - 1;
+          const rHtml = rowIdxs.map(ri => rowHtmls[ri]).join("");
+          const tblBlock = theadHtml ? `<table class="bfp-tbl">${theadHtml}<tbody>${rHtml}</tbody></table>` : "";
+          return `
+            <div class="bfp-page">
+              ${wmTag}
+              <div class="bfp-inner">
+                ${p === 0 ? headerFullHtml : headerMiniHtml}
+                ${tblBlock}
+                ${isLastChunk && postOnLast ? `<div style="margin-top:10px;">${postHtml}</div>` : ""}
+                ${makeFooterHtml(p + 1, totalPages)}
+              </div>
+            </div>`;
+        }).join("");
+
+        if (extraPostPage) {
+          pagesHtml += `
+            <div class="bfp-page">
+              ${wmTag}
+              <div class="bfp-inner">
+                ${headerMiniHtml}
+                ${postHtml}
+                ${makeFooterHtml(totalPages, totalPages)}
+              </div>
+            </div>`;
+        }
+
+        mBox.remove();
+        doc.getElementById("pagesRoot").innerHTML = pagesHtml;
+
+        // সব ওয়াটারমার্ক ও হেডার ছবি সম্পূর্ণ লোড নিশ্চিত করা
+        const imgs = Array.from(doc.querySelectorAll("img"));
+        await Promise.all(imgs.map(im => (im.complete && im.naturalWidth > 0)
+          ? Promise.resolve()
+          : new Promise(r => { im.onload = r; im.onerror = r; })
+        ));
+        await new Promise(r => setTimeout(r, 120));
+
+        const pageEls = doc.querySelectorAll(".bfp-page");
+        const pdf = new window.jspdf.jsPDF({ orientation: orient, unit: "mm", format: "a4" });
+        const pdfW = pdf.internal.pageSize.getWidth();
+        const pdfH = pdf.internal.pageSize.getHeight();
+
+        for (let p = 0; p < pageEls.length; p++) {
+          pageEls.forEach((pe, j) => { pe.style.display = j === p ? "block" : "none"; });
+          iframe.contentWindow.scrollTo(0, 0);
+          const canvas = await html2canvas(pageEls[p], {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: "#ffffff",
+            width: pageW,
+            height: pageH,
+            windowWidth: pageW,
+            windowHeight: pageH,
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0
+          });
+          if (p > 0) pdf.addPage("a4", orient);
+          pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pdfW, pdfH);
+        }
+
+        pdf.save(opts.filename || ("Banshhata_Report_" + new Date().toISOString().slice(0, 10) + ".pdf"));
+        showToast("PDF ডাউনলোড সম্পন্ন হয়েছে!");
+      } catch (err) {
+        showToast("PDF তৈরিতে ত্রুটি: " + (err.message || "অজানা ত্রুটি"), true);
+      } finally {
+        if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
     /* 1. Rich Executive Dashboard with Interactive Charts */
     async function renderDashboard(el) {
       const role = state.session.user.role;
@@ -1683,7 +2054,10 @@
 
         <div class="charts-grid">
           <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>${icon("barChart", 17)} মাসিক আয় বনাম ব্যয় (${esc(rep.selectedYear || "")})</h3></div>
+            <div class="card-head">
+              <h3>${icon("barChart", 17)} মাসিক আয় বনাম ব্যয় (${esc(rep.selectedYear || "")})</h3>
+              <button class="btn btn-outline btn-sm" id="dashPdfBtn" type="button">${icon("fileDown", 14)} PDF ডাউনলোড</button>
+            </div>
             <div class="chart-box"><canvas id="dashBarChart"></canvas></div>
           </div>
           <div class="card" style="margin-bottom:0;">
@@ -1757,6 +2131,128 @@
       if (goTx) goTx.addEventListener("click", () => switchToTab("transactions"));
       const goProj = el.querySelector("#dashGoProjBtn");
       if (goProj) goProj.addEventListener("click", () => switchToTab("projects"));
+      const dashPdfBtn = el.querySelector("#dashPdfBtn");
+      if (dashPdfBtn) {
+        dashPdfBtn.addEventListener("click", () => {
+          const bnMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+          const monthly = rep.monthly || [];
+          const annual = rep.annual || [];
+
+          let mTotFee = 0, mTotOth = 0, mTotInc = 0, mTotExp = 0;
+          const rowHtmls = monthly.map(x => {
+            mTotFee += Number(x.memberContribution || 0);
+            mTotOth += Number(x.otherIncome || 0);
+            mTotInc += Number(x.totalIncome || 0);
+            mTotExp += Number(x.expense || 0);
+            const nCol = Number(x.net || 0) < 0 ? "#E62429" : "#037053";
+            return `
+              <tr>
+                <td style="font-weight:600;">${bnMonths[(x.month || 1) - 1] || esc(x.month)} ${toBnDigits(x.year || rep.selectedYear || "")}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(x.memberContribution)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(x.otherIncome)}</td>
+                <td style="text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(x.totalIncome)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(x.expense)}</td>
+                <td style="text-align:right;font-weight:700;color:${nCol};white-space:nowrap;">${fmtMoney(x.net)}</td>
+              </tr>`;
+          });
+          if (monthly.length) {
+            rowHtmls.push(`
+              <tr class="bfp-tot-row">
+                <td>মোট (${toBnDigits(rep.selectedYear || "")})</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(mTotFee)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(mTotOth)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(mTotInc)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(mTotExp)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(mTotInc - mTotExp)}</td>
+              </tr>`);
+          }
+
+          let aTotFee = 0, aTotOth = 0, aTotInc = 0, aTotExp = 0;
+          const annualRows = annual.map(y => {
+            aTotFee += Number(y.memberContribution || 0);
+            aTotOth += Number(y.otherIncome || 0);
+            aTotInc += Number(y.totalIncome || 0);
+            aTotExp += Number(y.expense || 0);
+            const nCol = Number(y.net || 0) < 0 ? "#E62429" : "#037053";
+            return `
+              <tr>
+                <td style="font-weight:700;text-align:center;">${toBnDigits(y.year)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(y.memberContribution)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(y.otherIncome)}</td>
+                <td style="text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(y.totalIncome)}</td>
+                <td style="text-align:right;white-space:nowrap;">${fmtMoney(y.expense)}</td>
+                <td style="text-align:right;font-weight:700;color:${nCol};white-space:nowrap;">${fmtMoney(y.net)}</td>
+              </tr>`;
+          }).join("");
+
+          const accPreHtml = `
+            <div class="bfp-sec-lbl">অ্যাকাউন্ট ভিত্তিক স্থিতি (${esc(f.reportMonth || "-")}) • ${esc(a.auditStatus || "হিসাব মিলেছে")}</div>
+            <table class="bfp-kpi-tbl" style="margin-bottom:9px;">
+              <tr>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">ক্যাশ</div><div class="bfp-kpi-val">${fmtMoney(a.Cash)}</div></td>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">বিকাশ</div><div class="bfp-kpi-val">${fmtMoney(a.Bkash)}</div></td>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">নগদ</div><div class="bfp-kpi-val">${fmtMoney(a.Nagad)}</div></td>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">রকেট</div><div class="bfp-kpi-val">${fmtMoney(a.Rocket)}</div></td>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">ব্যাংক</div><div class="bfp-kpi-val">${fmtMoney(a.Bank)}</div></td>
+                <td style="background:rgba(248,250,252,0.82);"><div class="bfp-kpi-lbl">অন্যান্য</div><div class="bfp-kpi-val">${fmtMoney(a.Others)}</div></td>
+              </tr>
+            </table>
+            <div class="bfp-sec-lbl">মাসিক আয় ও ব্যয়ের হিসাব (${toBnDigits(rep.selectedYear || "")} সাল)</div>`;
+
+          const annualPostHtml = annual.length ? `
+            <div class="bfp-sec-lbl">বার্ষিক আর্থিক সারসংক্ষেপ</div>
+            <table class="bfp-tbl">
+              <thead>
+                <tr>
+                  <th style="width:16%;text-align:center;">বছর</th>
+                  <th style="width:16.8%;text-align:right;">সদস্য চাঁদা</th>
+                  <th style="width:16.8%;text-align:right;">অন্যান্য আয়</th>
+                  <th style="width:16.8%;text-align:right;">মোট আয়</th>
+                  <th style="width:16.8%;text-align:right;">মোট ব্যয়</th>
+                  <th style="width:16.8%;text-align:right;">অবশিষ্ট</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${annualRows}
+                <tr class="bfp-tot-row">
+                  <td style="text-align:center;">সর্বমোট</td>
+                  <td style="text-align:right;white-space:nowrap;">${fmtMoney(aTotFee)}</td>
+                  <td style="text-align:right;white-space:nowrap;">${fmtMoney(aTotOth)}</td>
+                  <td style="text-align:right;white-space:nowrap;">${fmtMoney(aTotInc)}</td>
+                  <td style="text-align:right;white-space:nowrap;">${fmtMoney(aTotExp)}</td>
+                  <td style="text-align:right;white-space:nowrap;">${fmtMoney(aTotInc - aTotExp)}</td>
+                </tr>
+              </tbody>
+            </table>` : "";
+
+          exportAdminA4Pdf({
+            button: dashPdfBtn,
+            title: "বাঁশহাটা ফাউন্ডেশন — আর্থিক ড্যাশবোর্ড রিপোর্ট",
+            filterText: rep.selectedYear ? `${toBnDigits(rep.selectedYear)} সাল` : "",
+            kpis: [
+              { label: "বর্তমান নিট ফান্ড", valueHtml: fmtMoney(f.netFund), color: "#024B37", bg: "rgba(236,253,245,0.88)" },
+              { label: "মোট আয়", valueHtml: fmtMoney(f.totalIncome), color: "#037053", bg: "rgba(236,253,245,0.88)" },
+              { label: "মোট ব্যয়", valueHtml: fmtMoney(f.totalExpense), color: "#E62429", bg: "rgba(254,242,242,0.88)" },
+              { label: "সক্রিয় / মোট সদস্য", valueHtml: `${toBnDigits(m.active || 0)} / ${toBnDigits((m.active || 0) + (m.inactive || 0))} জন`, color: "#0f172a" }
+            ],
+            preTableHtml: accPreHtml,
+            theadHtml: monthly.length ? `
+              <thead>
+                <tr>
+                  <th style="width:18%;text-align:left;">মাস</th>
+                  <th style="width:16.4%;text-align:right;">সদস্য চাঁদা</th>
+                  <th style="width:16.4%;text-align:right;">অন্যান্য আয়</th>
+                  <th style="width:16.4%;text-align:right;">মোট আয়</th>
+                  <th style="width:16.4%;text-align:right;">মোট ব্যয়</th>
+                  <th style="width:16.4%;text-align:right;">নিট</th>
+                </tr>
+              </thead>` : "",
+            rowHtmls: rowHtmls,
+            postTableHtml: annualPostHtml,
+            filename: "Banshhata_Dashboard_Report_" + new Date().toISOString().slice(0, 10) + ".pdf"
+          });
+        });
+      }
 
       el._afterMount = () => {
         if (typeof Chart === "undefined") return;
@@ -1855,7 +2351,10 @@
         <div class="card">
           <div class="card-head">
             <h3>সদস্য তালিকা (<span id="memFilteredCount">${data.total}</span> / মোট ${data.total} জন)</h3>
-            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addMemberBtn">+ নতুন সদস্য</button>` : ""}
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="memPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+              ${canEdit ? `<button class="btn btn-primary btn-sm" id="addMemberBtn">+ নতুন সদস্য</button>` : ""}
+            </div>
           </div>
           <div class="grid-2" style="margin-bottom:12px;">
             <input id="memberSearch" type="search" placeholder="আইডি, নাম বা পিতার নাম খুঁজুন..." />
@@ -1884,6 +2383,7 @@
       const searchEl = el.querySelector("#memberSearch");
       const statusEl = el.querySelector("#memberStatusF");
       const typeEl = el.querySelector("#memberTypeF");
+      let currentFiltered = state.cache.members;
 
       function draw() {
         const q = (searchEl.value || "").toLowerCase();
@@ -1896,6 +2396,7 @@
           if (q && !(m.memberId + " " + m.name + " " + m.fatherName).toLowerCase().includes(q)) return false;
           return true;
         });
+        currentFiltered = filtered;
 
         countEl.textContent = filtered.length;
         tbody.innerHTML = filtered.map((m, idx) => {
@@ -1921,6 +2422,53 @@
 
       [searchEl, statusEl, typeEl].forEach(inp => inp.addEventListener("input", draw));
       if (canEdit) el.querySelector("#addMemberBtn").addEventListener("click", () => openMemberModal(null));
+      el.querySelector("#memPdfBtn").addEventListener("click", function() {
+        if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো সদস্য নেই", true);
+        const stF = statusEl.value || "সকল স্ট্যাটাস";
+        const tyF = typeEl.value || "সকল ধরন";
+        const activeCnt = currentFiltered.filter(x => x.status === "Active").length;
+        const inactCnt = currentFiltered.filter(x => x.status === "Inactive").length;
+        const cancCnt = currentFiltered.filter(x => x.status === "Cancelled").length;
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — সদস্য তালিকা",
+          filterText: `${tyF} • ${stF}`,
+          kpis: [
+            { label: "মোট প্রদর্শিত সদস্য", valueHtml: `${toBnDigits(currentFiltered.length)} জন`, color: "#0f172a" },
+            { label: "সক্রিয় (Active)", valueHtml: `${toBnDigits(activeCnt)} জন`, color: "#037053", bg: "rgba(236,253,245,0.88)" },
+            { label: "নিষ্ক্রিয় (Inactive)", valueHtml: `${toBnDigits(inactCnt)} জন`, color: "#a15c00", bg: "rgba(255,246,229,0.88)" },
+            { label: "বাতিল (Cancelled)", valueHtml: `${toBnDigits(cancCnt)} জন`, color: "#E62429", bg: "rgba(254,242,242,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:8%;text-align:center;">ক্রমিক</th>
+                <th style="width:12%;text-align:center;">আইডি</th>
+                <th style="width:30%;text-align:left;">নাম ও পিতার নাম</th>
+                <th style="width:17%;text-align:center;">ধরন</th>
+                <th style="width:13%;text-align:center;">যোগদান</th>
+                <th style="width:10%;text-align:center;">বকেয়া</th>
+                <th style="width:10%;text-align:center;">স্ট্যাটাস</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFiltered.map((m, idx) => {
+            const stCol = m.status === "Active" ? "#037053" : (m.status === "Cancelled" ? "#E62429" : "#a15c00");
+            const typeLbl = m.memberType === "Primary" ? "প্রাথমিক (Primary)" : "স্থায়ী (Permanent)";
+            return `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+                <td style="text-align:center;font-weight:700;white-space:nowrap;">${esc(m.memberId)}</td>
+                <td><strong>${esc(m.name)}</strong>${m.fatherName ? `<br><span style="font-size:9px;color:#64748b;">${esc(m.fatherName)}</span>` : ""}</td>
+                <td style="text-align:center;">${typeLbl}</td>
+                <td style="text-align:center;white-space:nowrap;">${esc(m.joinDate || "-")}</td>
+                <td style="text-align:center;">${toBnDigits(m.unpaidStreak || 0)} মাস</td>
+                <td style="text-align:center;font-weight:700;color:${stCol};">${esc(m.status)}</td>
+              </tr>`;
+          }),
+          filename: "Banshhata_Members_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
     }
 
     window.openMemberModal = function(existing) {
@@ -2097,205 +2645,75 @@
       [yearEl, monthEl, typeEl, catEl, methEl].forEach(inp => inp.addEventListener("input", drawTx));
       if (canAddTx) el.querySelector("#addTxBtn").addEventListener("click", () => openTxModal(canAddFullTx, null));
 
-      const toBnDigits = (v) => String(v == null ? "" : v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
-
-      el.querySelector("#txPdfBtn").addEventListener("click", async function() {
-        const btn = this;
+      el.querySelector("#txPdfBtn").addEventListener("click", function() {
         if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো লেনদেন নেই", true);
-        if (typeof html2canvas === "undefined" || !window.jspdf || !window.jspdf.jsPDF) {
-          return showToast("PDF লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ যাচাই করে আবার চেষ্টা করুন।", true);
-        }
+        let inc = 0, exp = 0;
+        currentFiltered.forEach(x => {
+          if (x.type === "Income") inc += Number(x.amount || 0);
+          else if (x.type === "Expense") exp += Number(x.amount || 0);
+        });
+        const net = inc - exp;
 
-        btn.disabled = true;
-        btn.textContent = "PDF তৈরি হচ্ছে...";
+        const yrLbl = yearEl.value ? yearEl.value : "সকল বছর";
+        const moOpt = monthEl.selectedOptions[0];
+        const moLbl = monthEl.value && moOpt ? moOpt.textContent : "সকল মাস";
+        const filterParts = [yrLbl, moLbl];
+        if (typeEl.value) filterParts.push(typeEl.value);
+        if (catEl.value) filterParts.push(catEl.value);
+        if (methEl.value) filterParts.push(methEl.value);
 
-        let iframe = null;
-        try {
-          let inc = 0, exp = 0;
-          currentFiltered.forEach(x => {
-            if (x.type === "Income") inc += Number(x.amount || 0);
-            else if (x.type === "Expense") exp += Number(x.amount || 0);
-          });
-          const net = inc - exp;
-
-          const yrLbl = yearEl.value ? yearEl.value : "সকল বছর";
-          const moOpt = monthEl.selectedOptions[0];
-          const moLbl = monthEl.value && moOpt ? moOpt.textContent : "সকল মাস";
-          const filterParts = [yrLbl, moLbl];
-          if (typeEl.value) filterParts.push(typeEl.value);
-          if (catEl.value) filterParts.push(catEl.value);
-          if (methEl.value) filterParts.push(methEl.value);
-          const filterText = filterParts.join(" • ");
-          const todayStr = new Date().toLocaleDateString("bn-BD");
-
-          const pageW = 794, pageH = 1123, padX = 36, padY = 32;
-          const innerW = pageW - padX * 2, innerH = pageH - padY * 2;
-
-          const headerFullHtml = `
-            <div style="text-align:center;border:1px solid #d1dfd9;border-top:4px solid #024B37;background:#f7fbf9;padding:12px 16px;border-radius:6px;margin-bottom:8px;">
-              <div style="font-size:20px;font-weight:700;color:#024B37;line-height:1.25;">বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট</div>
-              <div style="font-size:11.5px;color:#475569;margin-top:4px;">ফিল্টার: ${esc(filterText)} &nbsp;|&nbsp; তারিখ: ${esc(todayStr)}</div>
-            </div>
-            <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:11.5px;">
-              <tr>
-                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#f8fafc;">মোট এন্ট্রি<br><strong style="font-size:13px;color:#0f172a;">${toBnDigits(currentFiltered.length)} টি</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#ecfdf5;">মোট আয়<br><strong style="font-size:13px;color:#037053;">${fmtMoney(inc)}</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#fef2f2;">মোট ব্যয়<br><strong style="font-size:13px;color:#E62429;">${fmtMoney(exp)}</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;width:25%;background:#f8fafc;">নিট ব্যালেন্স<br><strong style="font-size:13px;color:#024B37;">${fmtMoney(net)}</strong></td>
-              </tr>
-            </table>`;
-
-          const headerMiniHtml = `
-            <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #024B37;margin-bottom:8px;">
-              <tr>
-                <td style="padding:4px 0;font-size:13px;font-weight:700;color:#024B37;">বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট <span style="font-size:10.5px;color:#475569;font-weight:500;">(${esc(filterText)})</span></td>
-                <td style="padding:4px 0;text-align:right;font-size:10.5px;color:#475569;">তারিখ: ${esc(todayStr)}</td>
-              </tr>
-            </table>`;
-
-          const theadHtml = `
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — লেনদেন রিপোর্ট",
+          filterText: filterParts.join(" • "),
+          kpis: [
+            { label: "মোট এন্ট্রি", valueHtml: `${toBnDigits(currentFiltered.length)} টি`, color: "#0f172a" },
+            { label: "মোট আয়", valueHtml: fmtMoney(inc), color: "#037053", bg: "rgba(236,253,245,0.88)" },
+            { label: "মোট ব্যয়", valueHtml: fmtMoney(exp), color: "#E62429", bg: "rgba(254,242,242,0.88)" },
+            { label: "নিট ব্যালেন্স", valueHtml: fmtMoney(net), color: "#024B37" }
+          ],
+          theadHtml: `
             <thead>
               <tr>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:7%;">ক্রমিক</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 5px;text-align:left;width:15%;">রশিদ নং</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:11%;">তারিখ</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:9%;">ধরন</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 6px;text-align:left;width:23%;">খাত</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 6px;text-align:right;width:12%;">পরিমাণ</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 4px;text-align:center;width:10%;">মাধ্যম</th>
-                <th style="border:1px solid #024B37;background:#024B37;color:#fff;padding:6px 5px;text-align:left;width:13%;">TxID</th>
+                <th style="width:7%;text-align:center;">ক্রমিক</th>
+                <th style="width:15%;text-align:left;">রশিদ নং</th>
+                <th style="width:11%;text-align:center;">তারিখ</th>
+                <th style="width:9%;text-align:center;">ধরন</th>
+                <th style="width:23%;text-align:left;">খাত</th>
+                <th style="width:12%;text-align:right;">পরিমাণ</th>
+                <th style="width:10%;text-align:center;">মাধ্যম</th>
+                <th style="width:13%;text-align:left;">TxID</th>
               </tr>
-            </thead>`;
-
-          const makeFooterHtml = (pNum, pTot) => `
-            <div style="margin-top:auto;padding-top:10px;">
-              <div style="height:2px;background:#E62429;opacity:.85;"></div>
-              <div style="background:#024B37;color:#fff;padding:6px 12px;border-radius:0 0 5px 5px;">
-                <table style="width:100%;border-collapse:collapse;font-size:10px;color:#fff;">
-                  <tr>
-                    <td style="text-align:left;">বাঁশহাটা ফাউন্ডেশন • অ্যাডমিন রিপোর্ট</td>
-                    <td style="text-align:right;font-weight:700;">পৃষ্ঠা ${toBnDigits(pNum)} / ${toBnDigits(pTot)}</td>
-                  </tr>
-                </table>
-              </div>
-            </div>`;
-
-          const makeRowHtml = (tx, idx) => {
-            const bg = idx % 2 === 1 ? "#f8fafc" : "#ffffff";
+            </thead>`,
+          rowHtmls: currentFiltered.map((tx, idx) => {
             const tCol = tx.type === "Income" ? "#037053" : (tx.type === "Expense" ? "#E62429" : "#a15c00");
             const catLabel = esc(tx.category) + (tx.memberName ? `<br><span style="font-size:9px;color:#64748b;">${esc(tx.memberName)}</span>` : "");
             return `
-              <tr style="background:${bg};">
-                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 5px;font-weight:700;color:#0f172a;white-space:nowrap;">${esc(tx.publicNo || "-")}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;white-space:nowrap;">${esc(tx.date)}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-weight:700;color:${tCol};">${esc(tx.type)}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;">${catLabel}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 6px;text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(tx.amount)}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 4px;text-align:center;">${esc(tx.method)}</td>
-                <td style="border:1px solid #cbd5e1;padding:5px 5px;font-family:monospace;font-size:9px;color:#334155;">${esc(tx.transactionId || "-")}</td>
+              <tr>
+                <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+                <td style="font-weight:700;color:#0f172a;white-space:nowrap;">${esc(tx.publicNo || "-")}</td>
+                <td style="text-align:center;white-space:nowrap;">${esc(tx.date)}</td>
+                <td style="text-align:center;font-weight:700;color:${tCol};">${esc(tx.type)}</td>
+                <td>${catLabel}</td>
+                <td style="text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(tx.amount)}</td>
+                <td style="text-align:center;">${esc(tx.method)}</td>
+                <td style="font-family:monospace;font-size:9px;color:#334155;">${esc(tx.transactionId || "-")}</td>
               </tr>`;
-          };
-
-          iframe = document.createElement("iframe");
-          iframe.style.cssText = `position:fixed;top:-20000px;left:-20000px;width:${pageW}px;height:${pageH}px;border:0;background:#fff;pointer-events:none;`;
-          document.body.appendChild(iframe);
-          const doc = iframe.contentDocument || iframe.contentWindow.document;
-          doc.open();
-          doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-            html,body{margin:0;padding:0;background:#fff;font-family:'Hind Siliguri',sans-serif;color:#1e293b;}
-            *{box-sizing:border-box;}
-            .bfp-page{width:${pageW}px;height:${pageH}px;padding:${padY}px ${padX}px;background:#fff;display:flex;flex-direction:column;overflow:hidden;}
-            .bfp-tbl{width:100%;border-collapse:collapse;font-size:10.5px;table-layout:fixed;word-wrap:break-word;}
-          </style></head><body><div id="measureBox" style="width:${innerW}px;"></div><div id="pagesRoot"></div></body></html>`);
-          doc.close();
-
-          await new Promise(r => setTimeout(r, 220));
-
-          const mBox = doc.getElementById("measureBox");
-          mBox.innerHTML = `
-            <div id="mHdrFull">${headerFullHtml}</div>
-            <div id="mHdrMini">${headerMiniHtml}</div>
-            <div id="mFoot">${makeFooterHtml(1, 1)}</div>
-            <table class="bfp-tbl">${theadHtml}<tbody id="mRows">${currentFiltered.map((x, i) => makeRowHtml(x, i)).join("")}</tbody></table>`;
-
-          const hFull = doc.getElementById("mHdrFull").offsetHeight;
-          const hMini = doc.getElementById("mHdrMini").offsetHeight;
-          const hFoot = doc.getElementById("mFoot").offsetHeight + 8;
-          const hThead = mBox.querySelector("thead").offsetHeight;
-          const rowHeights = Array.from(doc.getElementById("mRows").querySelectorAll("tr")).map(tr => tr.offsetHeight);
-
-          const chunks = [];
-          let iPtr = 0;
-          while (iPtr < currentFiltered.length) {
-            const isFirst = chunks.length === 0;
-            const avail = innerH - (isFirst ? hFull : hMini) - hThead - hFoot - 8;
-            const cur = [];
-            let used = 0;
-            while (iPtr < currentFiltered.length) {
-              const rh = rowHeights[iPtr] || 28;
-              if (cur.length > 0 && used + rh > avail) break;
-              cur.push(iPtr);
-              used += rh;
-              iPtr++;
-            }
-            chunks.push(cur);
-          }
-
-          const totalPages = Math.max(1, chunks.length);
-          const pagesHtml = chunks.map((rowIdxs, p) => {
-            const rHtml = rowIdxs.map(ri => makeRowHtml(currentFiltered[ri], ri)).join("");
-            return `
-              <div class="bfp-page">
-                ${p === 0 ? headerFullHtml : headerMiniHtml}
-                <table class="bfp-tbl">${theadHtml}<tbody>${rHtml}</tbody></table>
-                ${makeFooterHtml(p + 1, totalPages)}
-              </div>`;
-          }).join("");
-
-          mBox.remove();
-          doc.getElementById("pagesRoot").innerHTML = pagesHtml;
-          await new Promise(r => setTimeout(r, 150));
-
-          const pageEls = doc.querySelectorAll(".bfp-page");
-          const pdf = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-          const pdfW = pdf.internal.pageSize.getWidth();
-          const pdfH = pdf.internal.pageSize.getHeight();
-
-          for (let p = 0; p < pageEls.length; p++) {
-            pageEls.forEach((pe, j) => { pe.style.display = j === p ? "flex" : "none"; });
-            iframe.contentWindow.scrollTo(0, 0);
-            const canvas = await html2canvas(pageEls[p], {
-              scale: 2,
-              useCORS: true,
-              logging: false,
-              backgroundColor: "#ffffff",
-              width: pageW,
-              height: pageH,
-              windowWidth: pageW,
-              windowHeight: pageH,
-              x: 0,
-              y: 0,
-              scrollX: 0,
-              scrollY: 0
-            });
-            if (p > 0) pdf.addPage("a4", "portrait");
-            pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pdfW, pdfH);
-          }
-
-          pdf.save("Banshhata_Transactions_" + new Date().toISOString().slice(0, 10) + ".pdf");
-          showToast("PDF ডাউনলোড সম্পন্ন হয়েছে!");
-        } catch (err) {
-          showToast("PDF তৈরিতে ত্রুটি: " + (err.message || "অজানা ত্রুটি"), true);
-        } finally {
-          if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-          btn.disabled = false;
-          btn.innerHTML = `${icon("fileDown", 15)} PDF ডাউনলোড`;
-        }
+          }),
+          filename: "Banshhata_Transactions_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
       });
     }
 
-    window.openTxModal = function(isAdmin, rowIndex) {
+    window.openTxModal = async function(isAdmin, rowIndex) {
+      const role = state.session && state.session.user && state.session.user.role;
+      if ((!state.meta.donors || !state.meta.donors.length) && ["Owner", "Admin", "Cashier"].includes(role)) {
+        try {
+          const dRes = await apiPostSilent({ action: "getDonors" });
+          if (Array.isArray(dRes.list)) state.meta.donors = dRes.list;
+        } catch (e) {}
+      }
+
       const existing = rowIndex ? state.cache.transactions.find(t => t.rowIndex === rowIndex) : null;
       const isEdit = !!existing;
       const defCat = existing ? existing.category : "Member Contribution";
@@ -2303,12 +2721,18 @@
       const methList = (state.meta.lists.methods || []).slice();
       if (!methList.some(m => m === "Others" || m === "অন্যান্য")) methList.push("Others");
 
+      const initEntityId = existing ? String(existing.memberId || existing.donorId || "") : "";
+      const initIsDonorId = /^DN-/i.test(initEntityId);
+      const initDonorId = initIsDonorId ? initEntityId : "";
+      const initMemberId = (!initIsDonorId && initEntityId) ? initEntityId : "";
+      const initDonorName = existing && !initMemberId ? String(existing.memberName || "") : (initIsDonorId ? String(existing.memberName || "") : "");
+
       openModal(isEdit ? "লেনদেন আপডেট (" + (existing.publicNo || ("#" + existing.rowIndex)) + ")" : (isAdmin ? "নতুন লেনদেন যোগ" : "বেসিক/ড্রাফট লেনদেন এন্ট্রি"), `
         <form id="txForm">
           <div class="grid-2">
             <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${esc(existing?.date || new Date().toISOString().slice(0, 10))}" required /></div>
             <div class="form-group"><label>ধরন *</label>
-              <select name="type" required>
+              <select name="type" id="txTypeSel" required>
                 <option value="Income" ${existing?.type === "Income" ? "selected" : ""}>Income</option>
                 <option value="Expense" ${existing?.type === "Expense" ? "selected" : ""}>Expense</option>
                 <option value="Transfer" ${existing?.type === "Transfer" ? "selected" : ""}>Transfer</option>
@@ -2323,10 +2747,21 @@
               <select name="methodSel" id="txMethSel" required>${listOptionsHtml(methList, defMeth, true)}</select>
               <input name="methodMan" id="txMethMan" class="hidden" placeholder="কাস্টম মাধ্যম লিখুন" style="margin-top:6px;" />
             </div>
-            <div class="form-group"><label>সদস্য (যদি থাকে)</label>
-              <select name="memberId" id="txMemberSelect">${memberOptionsHtml(existing?.memberId || "", true)}</select>
+            <div class="form-group" id="txMemberWrap"><label>সদস্য (যদি থাকে)</label>
+              <select name="memberId" id="txMemberSelect">${memberOptionsHtml(initMemberId, true)}</select>
             </div>
           </div>
+
+          <div class="form-group ${existing?.type === "Expense" || existing?.type === "Transfer" || (!existing && defCat === "Member Contribution") ? "hidden" : ""}" id="txDonorWrap">
+            <label>দাতা নির্বাচন / নাম (অনুদান বা আয়)</label>
+            <div class="donor-combo-wrap">
+              <input type="hidden" name="donorId" id="txDonorIdInput" value="${esc(initDonorId)}" />
+              <input name="donorName" id="txDonorNameInput" autocomplete="off" value="${esc(initDonorName)}" placeholder="তালিকা থেকে দাতা খুঁজুন (নাম/মোবাইল/আইডি) বা লিখুন যেমন: শুভাকাঙ্ক্ষী" />
+              <div class="donor-dropdown hidden" id="txDonorDropdown"></div>
+            </div>
+            <div id="txDonorChipWrap"></div>
+          </div>
+
           <div class="form-group"><label>ট্রানজেকশন আইডি (Transaction ID) *</label><input name="transactionId" value="${esc(existing?.transactionId || "")}" placeholder="যেমন: TRX89234 / CASH-01" required /></div>
           <div class="form-group"><label>নোট</label><input name="note" value="${esc(existing?.note || "")}" /></div>
           <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "সংরক্ষণ করুন"}</button>
@@ -2346,6 +2781,102 @@
       syncCustom("txCatSel", "txCatMan", defCat);
       syncCustom("txMethSel", "txMethMan", defMeth);
 
+      const txTypeSel = $("txTypeSel");
+      const txCatSel = $("txCatSel");
+      const donorWrap = $("txDonorWrap");
+      const memberWrap = $("txMemberWrap");
+      const memberSel = $("txMemberSelect");
+      const donorIdInp = $("txDonorIdInput");
+      const donorNameInp = $("txDonorNameInput");
+      const donorDrop = $("txDonorDropdown");
+      const donorChipWrap = $("txDonorChipWrap");
+
+      function renderDonorChip() {
+        const dId = donorIdInp.value.trim();
+        const dName = donorNameInp.value.trim();
+        if (dId) {
+          donorChipWrap.innerHTML = `<span class="donor-linked-chip">লিংকড দাতা: ${esc(dId)} — ${esc(dName)} <button type="button" id="txUnlinkDonorBtn" style="border:none;background:none;color:inherit;font-weight:700;cursor:pointer;padding:0 2px;">✕</button></span>`;
+          const unBtn = $("txUnlinkDonorBtn");
+          if (unBtn) {
+            unBtn.addEventListener("click", () => {
+              donorIdInp.value = "";
+              donorNameInp.value = "";
+              renderDonorChip();
+            });
+          }
+        } else if (dName) {
+          donorChipWrap.innerHTML = `<small style="color:var(--text-muted);display:block;margin-top:4px;">এককালীন / কাস্টম দাতার নাম: <strong>${esc(dName)}</strong></small>`;
+        } else {
+          donorChipWrap.innerHTML = `<small style="color:var(--text-muted);display:block;margin-top:4px;">তালিকাভুক্ত দাতা বাছাই করুন অথবা এককালীন নাম (যেমন: শুভাকাঙ্ক্ষী) লিখুন</small>`;
+        }
+      }
+
+      function renderDonorDropdownList(filterStr) {
+        const list = state.meta.donors || [];
+        const q = String(filterStr || "").trim().toLowerCase();
+        const matches = list.filter(d => {
+          if (!q) return true;
+          return `${d.donorId} ${d.name} ${d.phone || ""}`.toLowerCase().includes(q);
+        }).slice(0, 25);
+
+        if (!matches.length) {
+          donorDrop.innerHTML = `<div class="donor-opt" style="color:var(--text-muted);cursor:default;">কোনো তালিকাভুক্ত দাতা মেলেনি — লিখিত নামটি এককালীন দাতা হিসেবে ব্যবহার হবে।</div>`;
+        } else {
+          donorDrop.innerHTML = matches.map(d => `
+            <div class="donor-opt" data-did="${esc(d.donorId)}" data-dname="${esc(d.name)}">
+              <span><strong>${esc(d.name)}</strong></span>
+              <small style="color:var(--text-muted);white-space:nowrap;">${esc(d.donorId)}${d.phone ? " • " + esc(d.phone) : ""}</small>
+            </div>`).join("");
+          donorDrop.querySelectorAll("[data-did]").forEach(opt => {
+            opt.addEventListener("mousedown", (ev) => {
+              ev.preventDefault();
+              donorIdInp.value = opt.dataset.did;
+              donorNameInp.value = opt.dataset.dname;
+              if (memberSel) memberSel.value = "";
+              donorDrop.classList.add("hidden");
+              renderDonorChip();
+            });
+          });
+        }
+        donorDrop.classList.remove("hidden");
+      }
+
+      function syncDonorSectionVisibility() {
+        const isInc = txTypeSel.value === "Income";
+        const isMemberFee = txCatSel.value === "Member Contribution";
+        const showDonor = isInc && !isMemberFee;
+        donorWrap.classList.toggle("hidden", !showDonor);
+        if (memberWrap) {
+          memberWrap.style.opacity = showDonor ? "0.85" : "1";
+        }
+      }
+
+      donorNameInp.addEventListener("focus", () => renderDonorDropdownList(donorNameInp.value));
+      donorNameInp.addEventListener("input", () => {
+        const linkedObj = (state.meta.donors || []).find(d => d.donorId === donorIdInp.value);
+        if (linkedObj && linkedObj.name !== donorNameInp.value.trim()) {
+          donorIdInp.value = "";
+        }
+        renderDonorDropdownList(donorNameInp.value);
+        renderDonorChip();
+      });
+      donorNameInp.addEventListener("blur", () => {
+        setTimeout(() => donorDrop.classList.add("hidden"), 150);
+      });
+      if (memberSel) {
+        memberSel.addEventListener("change", () => {
+          if (memberSel.value) {
+            donorIdInp.value = "";
+            donorNameInp.value = "";
+            renderDonorChip();
+          }
+        });
+      }
+      txTypeSel.addEventListener("change", syncDonorSectionVisibility);
+      txCatSel.addEventListener("change", syncDonorSectionVisibility);
+      syncDonorSectionVisibility();
+      renderDonorChip();
+
       $("txForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
@@ -2353,8 +2884,23 @@
         const isMethCust = fd.methodSel === "অন্যান্য" || fd.methodSel === "Others" || fd.methodSel === "__manual__";
         fd.category = isCatCust ? fd.categoryMan.trim() : fd.categorySel;
         fd.method = isMethCust ? fd.methodMan.trim() : fd.methodSel;
-        const mObj = state.meta.members.find(m => m.memberId === fd.memberId);
-        if (mObj) fd.memberName = mObj.name;
+
+        const isDonorActive = (fd.type === "Income" && fd.category !== "Member Contribution");
+        const cleanDonorId = isDonorActive ? String(fd.donorId || "").trim() : "";
+        const cleanDonorName = isDonorActive ? String(fd.donorName || "").trim() : "";
+
+        if (isDonorActive && (cleanDonorId || cleanDonorName)) {
+          fd.donorId = cleanDonorId;
+          fd.donorName = cleanDonorName;
+          fd.memberId = cleanDonorId;
+          fd.memberName = cleanDonorName;
+        } else {
+          fd.donorId = "";
+          fd.donorName = "";
+          const mObj = state.meta.members.find(m => m.memberId === fd.memberId);
+          fd.memberName = mObj ? mObj.name : "";
+        }
+
         try {
           if (isEdit) {
             await apiPost({ action: "update_transaction", rowIndex: existing.rowIndex, data: fd });
@@ -2367,6 +2913,7 @@
             showToast("ড্রাফট এন্ট্রি সংরক্ষিত হয়েছে");
           }
           closeModal();
+          refreshMeta();
           loadTab("transactions");
         } catch (err) { showToast(err.message, true); }
       });
@@ -2443,47 +2990,200 @@
       });
     };
 
-    /* 5. Donors (Auto ID + Guardian/Private Phone + Display Mode) */
+    /* 5. Donors (Transactions Single-Source-of-Truth + Record Donation + Profile) */
     async function renderDonors(el) {
       const role = state.session.user.role;
-      const canEdit = ["Owner", "Admin"].includes(role);
-      const canDelete = (role === "Owner");
+      const canEdit = ["Owner", "Admin", "Cashier"].includes(role);
+      const canDelete = ["Owner", "Admin"].includes(role);
       const res = (role === "User")
         ? await apiGet("donors")
-        : await apiPost({ action: "manage_donors", subAction: "list" });
+        : await apiPost({ action: "getDonors" });
       state.cache.donors = res.list || [];
+      if (["Owner", "Admin", "Cashier"].includes(role)) {
+        state.meta.donors = state.cache.donors.map(d => ({ donorId: d.donorId, name: d.name, phone: d.phone || "" }));
+      }
+
+      const totDonatedAll = state.cache.donors.reduce((s, d) => s + Number(d.totalDonated || 0), 0);
+      const totCountAll = state.cache.donors.reduce((s, d) => s + Number(d.donationCount || 0), 0);
+
       el.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-box"><small>মোট তালিকাভুক্ত দাতা</small><strong>${toBnDigits(state.cache.donors.length)} জন</strong></div>
+          <div class="stat-box"><small>মোট সংগৃহীত অনুদান (সিঙ্কড)</small><strong>${fmtMoney(totDonatedAll)}</strong></div>
+          <div class="stat-box"><small>মোট অনুদান এন্ট্রি</small><strong>${toBnDigits(totCountAll)} টি</strong></div>
+        </div>
         <div class="card">
           <div class="card-head">
-            <h3>দাতা তালিকা (${state.cache.donors.length})</h3>
-            ${canEdit ? `<button class="btn btn-primary btn-sm" id="addDonorBtn">+ নতুন দাতা</button>` : ""}
+            <h3>দাতা তালিকা (<span id="donorFilteredCount">${state.cache.donors.length}</span>)</h3>
+            ${canEdit ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="addDonationTopBtn" type="button">${icon("plus", 14)} অনুদান যুক্ত করুন</button>
+              <button class="btn btn-outline btn-sm" id="addDonorBtn" type="button">+ নতুন দাতা</button>
+            </div>` : ""}
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <input id="donorSearchInput" type="search" placeholder="আইডি, দাতার নাম, মোবাইল বা ঠিকানা খুঁজুন..." />
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>প্রদর্শন</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
-              <tbody>
-                ${state.cache.donors.map(d => `
-                  <tr>
-                    <td>${esc(d.donorId)}</td>
-                    <td><strong>${esc(d.name)}</strong>${d.phone ? `<br><small style="color:var(--text-muted)">${icon("phone", 12)} ${esc(d.phone)}</small>` : ""}</td>
-                    <td>${esc(d.type)}</td>
-                    <td>${fmtMoney(d.totalDonated)}</td>
-                    <td><span class="badge badge-warn">${esc(d.showPublicly || "নাম প্রকাশ করুন")}</span></td>
-                    ${canEdit ? `<td>
-                      <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
-                      ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>` : ""}
-                    </td>` : ""}
-                  </tr>`).join("")}
-              </tbody>
+              <thead><tr><th>আইডি</th><th>নাম ও যোগাযোগ</th><th>ধরন</th><th>মোট অনুদান</th><th>সর্বশেষ দান</th><th>প্রদর্শন</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
+              <tbody id="donorsTbody"></tbody>
             </table>
           </div>
         </div>`;
-      if (canEdit) el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
+
+      const tbody = el.querySelector("#donorsTbody");
+      const countEl = el.querySelector("#donorFilteredCount");
+      const searchInp = el.querySelector("#donorSearchInput");
+
+      function drawDonors() {
+        const q = (searchInp.value || "").trim().toLowerCase();
+        const filtered = state.cache.donors.filter(d => {
+          if (!q) return true;
+          return `${d.donorId} ${d.name} ${d.phone || ""} ${d.address || ""} ${d.type || ""}`.toLowerCase().includes(q);
+        });
+        countEl.textContent = filtered.length;
+        tbody.innerHTML = filtered.length ? filtered.map(d => `
+          <tr>
+            <td><strong>${esc(d.donorId)}</strong></td>
+            <td>
+              <strong>${esc(d.name)}</strong>
+              ${d.phone ? `<br><small style="color:var(--text-muted)">${icon("phone", 12)} ${esc(d.phone)}</small>` : ""}
+              ${d.address ? `<br><small style="color:var(--text-muted)">${esc(d.address)}</small>` : ""}
+            </td>
+            <td>${esc(d.type)}</td>
+            <td><strong>${fmtMoney(d.totalDonated)}</strong><br><small style="color:var(--text-muted)">${toBnDigits(d.donationCount || 0)} বার</small></td>
+            <td style="white-space:nowrap;">${esc(d.lastDonationDate || "-")}</td>
+            <td><span class="badge badge-warn">${esc(d.showPublicly || "নাম প্রকাশ করুন")}</span></td>
+            ${canEdit ? `<td style="white-space:nowrap;">
+              <button class="btn btn-primary btn-sm" onclick="openRecordDonationModal('${esc(d.donorId)}')">+ অনুদান</button>
+              <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
+              ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>` : ""}
+            </td>` : ""}
+          </tr>`).join("") : `<tr><td colspan="${canEdit ? 7 : 6}" style="text-align:center;color:var(--text-muted);padding:20px;">কোনো দাতা পাওয়া যায়নি।</td></tr>`;
+      }
+      drawDonors();
+      searchInp.addEventListener("input", drawDonors);
+
+      if (canEdit) {
+        el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
+        el.querySelector("#addDonationTopBtn").addEventListener("click", () => openRecordDonationModal(null));
+      }
     }
+
+    window.openRecordDonationModal = (preselectedDonorId) => {
+      const donors = state.cache.donors && state.cache.donors.length ? state.cache.donors : (state.meta.donors || []);
+      const methList = (state.meta.lists.methods || ["Cash", "Bkash", "Nagad", "Rocket", "Bank"]).slice();
+      if (!methList.some(m => m === "Others" || m === "অন্যান্য")) methList.push("Others");
+
+      const donCats = ["Donation / অনুদান", "Additional Donation", "Referral Donation", "Zakat / Sadaqah"];
+      const listCats = (state.meta.lists.transactionCategories || []).filter(c => c !== "Member Contribution" && !donCats.includes(c));
+      const allDonCats = donCats.concat(listCats).concat(["অন্যান্য"]);
+
+      const selectedExists = preselectedDonorId && donors.some(d => d.donorId === preselectedDonorId);
+      const donorOpts = donors.map(d =>
+        `<option value="${esc(d.donorId)}" ${d.donorId === preselectedDonorId ? "selected" : ""}>${esc(d.donorId)} — ${esc(d.name)}${d.phone ? " (" + esc(d.phone) + ")" : ""}</option>`
+      ).join("") + `<option value="__CUSTOM__" ${!selectedExists && !donors.length ? "selected" : ""}>অন্যান্য / এককালীন দাতা (নতুন নাম লিখুন)</option>`;
+
+      openModal("অনুদান যুক্ত করুন (সরাসরি লেনদেনে সিঙ্ক)", `
+        <form id="recordDonationForm">
+          <div class="form-group">
+            <label>দাতা নির্বাচন করুন *</label>
+            <select name="donorSel" id="recDonSelect" required>${donorOpts}</select>
+          </div>
+          <div class="form-group ${selectedExists || donors.length ? "hidden" : ""}" id="recDonCustomWrap">
+            <label>দাতার নাম (এককালীন / শুভাকাঙ্ক্ষী) *</label>
+            <input name="customDonorName" id="recDonCustomName" placeholder="যেমন: শুভাকাঙ্ক্ষী বা দাতার নাম" />
+          </div>
+          <div class="grid-2">
+            <div class="form-group"><label>অনুদানের পরিমাণ (৳) *</label><input name="amount" type="number" min="1" required placeholder="যেমন: 1000" /></div>
+            <div class="form-group"><label>তারিখ *</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>খাত / ক্যাটাগরি *</label>
+              <select name="categorySel" id="recDonCatSel" required>
+                ${allDonCats.map((c, idx) => `<option value="${esc(c)}" ${idx === 0 ? "selected" : ""}>${esc(c)}</option>`).join("")}
+              </select>
+              <input name="categoryMan" id="recDonCatMan" class="hidden" placeholder="কাস্টম খাত লিখুন" style="margin-top:6px;" />
+            </div>
+            <div class="form-group"><label>মাধ্যম *</label>
+              <select name="methodSel" id="recDonMethSel" required>${listOptionsHtml(methList, "Cash", true)}</select>
+              <input name="methodMan" id="recDonMethMan" class="hidden" placeholder="কাস্টম মাধ্যম লিখুন" style="margin-top:6px;" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>ট্রানজেকশন আইডি (TrxID)</label>
+            <input name="trxId" id="recDonTrxId" placeholder="যেমন: TRX89234 (Cash হলে ফাঁকা রাখা যাবে)" />
+          </div>
+          <div class="form-group"><label>নোট / মন্তব্য</label><input name="note" placeholder="ঐচ্ছিক মন্তব্য" /></div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">এটি সরাসরি <strong>Transactions</strong> শীটে একটি একক <code>Income</code> এন্ট্রি যোগ করবে এবং দাতার মোট অনুদান স্বয়ংক্রিয়ভাবে হালনাগাদ হবে।</p>
+          <button class="btn btn-primary btn-block" type="submit" id="recDonSubmitBtn">অনুদান সংরক্ষণ করুন</button>
+        </form>`);
+
+      const selDon = $("recDonSelect");
+      const custWrap = $("recDonCustomWrap");
+      const custInp = $("recDonCustomName");
+      const syncDonToggle = () => {
+        const isCust = selDon.value === "__CUSTOM__";
+        custWrap.classList.toggle("hidden", !isCust);
+        custInp.required = isCust;
+      };
+      selDon.addEventListener("change", syncDonToggle);
+      syncDonToggle();
+
+      const catSel = $("recDonCatSel"), catMan = $("recDonCatMan");
+      const methSel = $("recDonMethSel"), methMan = $("recDonMethMan"), trxInp = $("recDonTrxId");
+      catSel.addEventListener("change", () => {
+        const c = catSel.value === "অন্যান্য";
+        catMan.classList.toggle("hidden", !c);
+        catMan.required = c;
+      });
+      const syncMethReq = () => {
+        const mCust = methSel.value === "অন্যান্য" || methSel.value === "Others" || methSel.value === "__manual__";
+        methMan.classList.toggle("hidden", !mCust);
+        methMan.required = mCust;
+        trxInp.required = (methSel.value.toLowerCase() !== "cash");
+      };
+      methSel.addEventListener("change", syncMethReq);
+      syncMethReq();
+
+      $("recordDonationForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        const isCustomDon = fd.donorSel === "__CUSTOM__";
+        const dObj = !isCustomDon ? donors.find(x => x.donorId === fd.donorSel) : null;
+        const donorId = isCustomDon ? "" : fd.donorSel;
+        const donorName = isCustomDon ? fd.customDonorName.trim() : (dObj ? dObj.name : "");
+        const category = fd.categorySel === "অন্যান্য" ? fd.categoryMan.trim() : fd.categorySel;
+        const mCust = fd.methodSel === "অন্যান্য" || fd.methodSel === "Others" || fd.methodSel === "__manual__";
+        const method = mCust ? fd.methodMan.trim() : fd.methodSel;
+
+        const btn = $("recDonSubmitBtn");
+        btn.disabled = true;
+        try {
+          const res = await apiPost({
+            action: "recordDonation",
+            donorId,
+            donorName,
+            amount: Number(fd.amount || 0),
+            date: fd.date,
+            method,
+            category,
+            trxId: fd.trxId.trim(),
+            note: fd.note.trim()
+          });
+          showToast(res.message || "অনুদান সফলভাবে সংরক্ষিত হয়েছে");
+          closeModal();
+          await Promise.all([refreshMeta(), loadTab("donors")]);
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    };
+
     window.openDonorModal = (id) => {
       const existing = id ? state.cache.donors.find(d => d.donorId === id) : null;
       const isEdit = !!existing;
-      openModal(isEdit ? "দাতা আপডেট" : "নতুন দাতা যোগ", `
+      openModal(isEdit ? "দাতা প্রোফাইল আপডেট" : "নতুন দাতা প্রোফাইল যোগ", `
         <form id="donorForm">
           <div class="grid-2">
             ${isEdit ? `<div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${esc(existing.donorId)}" readonly /></div>` : `<input type="hidden" name="donorId" value="AUTO" />`}
@@ -2495,12 +3195,11 @@
                 <input type="checkbox" id="donorHideGuard" ${existing?.guardianName === "প্রকাশে অনিচ্ছুক" ? "checked" : ""} /> প্রকাশে অনিচ্ছুক
               </label>
             </div>
-            <div class="form-group"><label>ফোন নম্বর (Private)</label><input name="phone" value="${esc(existing?.phone || "")}" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>মোবাইল নম্বর (Private)</label><input name="phone" value="${esc(existing?.phone || "")}" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>ঠিকানা / এলাকা (Private)</label><input name="address" value="${esc(existing?.address || "")}" placeholder="গ্রাম / পাড়া / জেলা" /></div>
             <div class="form-group"><label>দাতার ধরন</label>
               <select name="type"><option ${existing?.type === "Regular" ? "selected" : ""}>Regular</option><option ${existing?.type === "One-time" ? "selected" : ""}>One-time</option></select>
             </div>
-            <div class="form-group"><label>মোট দান (৳)</label><input name="totalDonated" type="number" value="${esc(existing?.totalDonated || 0)}" required /></div>
-            <div class="form-group"><label>সর্বশেষ দানের তারিখ</label><input name="lastDonationDate" type="date" value="${esc(existing?.lastDonationDate || new Date().toISOString().slice(0, 10))}" /></div>
             <div class="form-group"><label>পাবলিক প্রদর্শন</label>
               <select name="showPublicly">
                 <option value="নাম প্রকাশ করুন" ${existing?.showPublicly === "নাম প্রকাশ করুন" || existing?.showPublicly === "Yes" ? "selected" : ""}>নাম প্রকাশ করুন</option>
@@ -2508,9 +3207,11 @@
                 <option value="সম্পূর্ণ গোপন রাখুন" ${existing?.showPublicly === "সম্পূর্ণ গোপন রাখুন" || existing?.showPublicly === "No" ? "selected" : ""}>সম্পূর্ণ গোপন রাখুন</option>
               </select>
             </div>
+            ${isEdit ? `<div class="form-group"><label>সিঙ্কড মোট অনুদান</label><input value="${esc(fmtMoney(existing.totalDonated))} (${toBnDigits(existing.donationCount || 0)} বার)" readonly /></div>` : ""}
           </div>
           <div class="form-group"><label>নোট</label><input name="note" value="${esc(existing?.note || "")}" /></div>
-          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">মোট অনুদান ও শেষ দানের তারিখ সরাসরি <strong>Transactions</strong> থেকে স্বয়ংক্রিয়ভাবে হিসাব হয়।</p>
+          <button class="btn btn-primary btn-block" type="submit">প্রোফাইল সংরক্ষণ করুন</button>
         </form>`);
       $("donorHideGuard").addEventListener("change", (e) => {
         if (e.target.checked) $("donorGuardInput").value = "প্রকাশে অনিচ্ছুক";
@@ -2521,9 +3222,9 @@
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
           const res = await apiPost({ action: "manage_donors", subAction: isEdit ? "edit" : "add", donorId: fd.donorId, data: fd });
-          showToast(res.message || "দাতার তথ্য সংরক্ষিত হয়েছে");
+          showToast(res.message || "দাতার প্রোফাইল সংরক্ষিত হয়েছে");
           closeModal();
-          loadTab("donors");
+          await Promise.all([refreshMeta(), loadTab("donors")]);
         } catch (err) { showToast(err.message, true); }
       });
     };
@@ -2537,7 +3238,7 @@
       try {
         await apiPost({ action: "manage_donors", subAction: "delete", donorId });
         showToast("দাতা মুছে ফেলা হয়েছে");
-        loadTab("donors");
+        await Promise.all([refreshMeta(), loadTab("donors")]);
       } catch (err) { showToast(err.message, true); }
     };
 
@@ -3067,7 +3768,7 @@
               <input type="checkbox" id="finDupOnly" /> ${icon("search", 14)} একই পরিবার যাচাই
             </label>
             <button class="btn btn-outline btn-sm" id="dlCsvBtn">${icon("fileDown", 15)} CSV ডাউনলোড</button>
-            <button class="btn btn-outline btn-sm" id="printDistBtn">${icon("printer", 15)} প্রিন্ট / PDF</button>
+            <button class="btn btn-outline btn-sm" id="printDistBtn">${icon("fileDown", 15)} PDF ডাউনলোড</button>
           </div>
         </div>
         <div class="grid-2" style="margin-bottom:12px;">
@@ -3144,11 +3845,51 @@
         a.click();
       });
 
-      el.querySelector("#printDistBtn").addEventListener("click", () => {
-        const w = window.open("", "_blank");
-        w.document.write(`<html><head><title>বিতরণ তালিকা — বাঁশহাটা ফাউন্ডেশন</title><style>@page{size:A4;margin:14mm;}body{font-family:sans-serif;padding:10px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px;text-align:left;}h2{color:#024B37;margin-bottom:10px;}</style></head><body><h2>বাঁশহাটা ফাউন্ডেশন — চূড়ান্ত বিতরণ তালিকা (${currentFiltered.length} জন)</h2>${el.querySelector("#finalPrintArea").innerHTML}</body></html>`);
-        w.document.close();
-        w.print();
+      el.querySelector("#printDistBtn").addEventListener("click", function() {
+        if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো বিতরণ তালিকা নেই", true);
+        const fParts = [];
+        if (subjEl.value) fParts.push(subjEl.value);
+        if (paraEl.value) fParts.push(paraEl.value);
+        if (yearEl.value) fParts.push(yearEl.value);
+        if (dupEl.checked) fParts.push("একই পরিবার যাচাই");
+        const uniqueSubj = new Set(currentFiltered.map(x => x.subject).filter(Boolean)).size;
+        const uniquePara = new Set(currentFiltered.map(x => x.para).filter(Boolean)).size;
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — চূড়ান্ত বিতরণ তালিকা",
+          filterText: fParts.length ? fParts.join(" • ") : "সকল বিষয় ও পাড়া",
+          kpis: [
+            { label: "মোট প্রাপক", valueHtml: `${toBnDigits(currentFiltered.length)} জন`, color: "#024B37", bg: "rgba(236,253,245,0.88)" },
+            { label: "প্রকল্প / বিষয়", valueHtml: `${toBnDigits(uniqueSubj)} টি`, color: "#037053" },
+            { label: "পাড়া / এলাকা", valueHtml: `${toBnDigits(uniquePara)} টি`, color: "#0f172a" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:6%;text-align:center;">ক্রমিক</th>
+                <th style="width:13%;text-align:left;">আইডি</th>
+                <th style="width:10%;text-align:center;">তারিখ</th>
+                <th style="width:17%;text-align:left;">বিষয়</th>
+                <th style="width:15%;text-align:left;">সহায়তা</th>
+                <th style="width:19%;text-align:left;">প্রাপক ও অভিভাবক</th>
+                <th style="width:10%;text-align:center;">পাড়া</th>
+                <th style="width:10%;text-align:center;">ক্যাটাগরি</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFiltered.map((it, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+              <td style="font-weight:700;white-space:nowrap;">${esc(it.distId)}</td>
+              <td style="text-align:center;white-space:nowrap;">${esc(it.date)}</td>
+              <td>${esc(it.subject)}</td>
+              <td>${esc(it.details)}</td>
+              <td><strong>${esc(it.name)}</strong>${it.fatherName ? `<br><span style="font-size:9px;color:#64748b;">${esc(it.fatherName)}</span>` : ""}</td>
+              <td style="text-align:center;">${esc(it.para)}</td>
+              <td style="text-align:center;">${esc(it.category)}</td>
+            </tr>`),
+          filename: "Banshhata_Distributions_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
       });
     }
 
@@ -3226,11 +3967,11 @@
         ? `
             <option value="Owner" ${defRole === "Owner" ? "selected" : ""}>Owner</option>
             <option value="Admin" ${defRole === "Admin" ? "selected" : ""}>Admin</option>
-            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
+            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — লেনদেন ও দাতা)</option>
             <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
             <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`
         : `
-            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — শুধু লেনদেন এন্ট্রি)</option>
+            <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — লেনদেন ও দাতা)</option>
             <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
             <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`;
 
@@ -3347,6 +4088,7 @@
         return;
       }
 
+      const isOwner = Boolean(state.session && state.session.user && state.session.user.role === "Owner");
       const res = await apiPost({ action: "getContactMessages" });
       const allMsgs = (res.messages || []).slice();
       state.cache.messages = allMsgs;
@@ -3392,9 +4134,12 @@
           <div class="msg-detail-body">${esc(m.message || "")}</div>
 
           <div class="msg-actions-bar">
-            <button type="button" class="btn btn-sm ${isUnread ? "btn-primary" : "btn-outline"}" id="msgToggleStatusBtn">
-              ${isUnread ? `${icon("check", 14)} পঠিত হিসেবে চিহ্নিত করুন` : `${icon("mail", 14)} অপঠিত হিসেবে চিহ্নিত করুন`}
-            </button>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-sm ${isUnread ? "btn-primary" : "btn-outline"}" id="msgToggleStatusBtn">
+                ${isUnread ? `${icon("check", 14)} পঠিত হিসেবে চিহ্নিত করুন` : `${icon("mail", 14)} অপঠিত হিসেবে চিহ্নিত করুন`}
+              </button>
+              ${isOwner ? `<button type="button" class="btn btn-sm btn-danger" id="msgDeleteBtn">${icon("trash", 14)} মুছে ফেলুন</button>` : ""}
+            </div>
             <div class="msg-quick-contact">
               <a class="btn btn-sm btn-call" href="${tel ? `tel:${esc(tel)}` : "#"}">${icon("phone", 14)} কল করুন</a>
               <a class="btn btn-sm btn-wa" href="${esc(wa)}" ${wa === "#" ? "" : `target="_blank" rel="noopener noreferrer"`}>${icon("messageSquare", 14)} হোয়াটসঅ্যাপ</a>
@@ -3403,10 +4148,48 @@
           </div>`;
       }
 
+      async function deleteMessageItem(m) {
+        if (!isOwner || !m || !m.id) return;
+        const ok = await bfConfirm({
+          title: "বার্তা মুছে ফেলার নিশ্চিতকরণ",
+          message: "আপনি কি নিশ্চিতভাবে এই বার্তাটি স্থায়ীভাবে মুছে ফেলতে চান?",
+          confirmText: "হ্যাঁ, মুছে ফেলুন",
+          cancelText: "বাতিল",
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          if (m._pending) await m._pending.catch(() => {});
+          const dRes = await apiPost({ action: "deleteContactMessage", id: m.id });
+          if (!dRes || dRes.success !== true) {
+            throw new Error((dRes && dRes.error) || "বার্তা মুছে ফেলা যায়নি।");
+          }
+          const idx = allMsgs.findIndex(x => x.id === m.id);
+          if (idx !== -1) allMsgs.splice(idx, 1);
+          if (Array.isArray(state.cache.messages)) {
+            state.cache.messages = state.cache.messages.filter(x => x.id !== m.id);
+          }
+          if (!$("modalBackdrop").classList.contains("hidden")) {
+            closeModal();
+          }
+          if (typeof dRes.unreadCount === "number") updateUnreadBadge(dRes.unreadCount);
+          else syncUnreadFromAll();
+          renderInboxRows();
+          showToast("বার্তাটি সফলভাবে মুছে ফেলা হয়েছে।");
+        } catch (err) {
+          showToast((err && err.message) || "বার্তা মুছে ফেলা ব্যর্থ হয়েছে", true);
+        }
+      }
+
       function showDetailModal(m) {
         openModal(`বার্তা — ${m.name || "প্রেরক"}`, buildDetailHtml(m));
         const bodyEl = $("modalBody");
         if (!bodyEl) return;
+
+        const delBtn = bodyEl.querySelector("#msgDeleteBtn");
+        if (delBtn && isOwner) {
+          delBtn.addEventListener("click", () => deleteMessageItem(m));
+        }
 
         const copyBtn = bodyEl.querySelector("#msgCopyMobileBtn");
         if (copyBtn) {
@@ -3489,27 +4272,32 @@
           <div id="inboxListWrap"></div>
         </div>`;
 
+      const sumBadge = el.querySelector("#inboxSummaryBadge");
+      const tabsEl = el.querySelector("#msgFilterTabs");
+      const wrap = el.querySelector("#inboxListWrap");
+      const searchInput = el.querySelector("#msgSearchInput");
+
       function renderInboxRows() {
         const unreadCnt = allMsgs.filter(m => m.status === "Unread").length;
         const readCnt = allMsgs.length - unreadCnt;
-        const sumBadge = el.querySelector("#inboxSummaryBadge");
         if (sumBadge) {
           sumBadge.className = "badge " + (unreadCnt > 0 ? "badge-red" : "badge-green");
           sumBadge.textContent = unreadCnt > 0 ? `অপঠিত: ${unreadCnt} টি` : "সব বার্তা পঠিত";
         }
 
-        const tabsEl = el.querySelector("#msgFilterTabs");
-        tabsEl.innerHTML = `
-          <button class="sub-tab ${filterMode === "ALL" ? "active" : ""}" data-filter="ALL">সকল (${allMsgs.length})</button>
-          <button class="sub-tab ${filterMode === "Unread" ? "active" : ""}" data-filter="Unread">অপঠিত (${unreadCnt})</button>
-          <button class="sub-tab ${filterMode === "Read" ? "active" : ""}" data-filter="Read">পঠিত (${readCnt})</button>`;
-        tabsEl.querySelectorAll("[data-filter]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            filterMode = btn.dataset.filter;
-            state.msgFilter = filterMode;
-            renderInboxRows();
+        if (tabsEl) {
+          tabsEl.innerHTML = `
+            <button class="sub-tab ${filterMode === "ALL" ? "active" : ""}" data-filter="ALL">সকল (${allMsgs.length})</button>
+            <button class="sub-tab ${filterMode === "Unread" ? "active" : ""}" data-filter="Unread">অপঠিত (${unreadCnt})</button>
+            <button class="sub-tab ${filterMode === "Read" ? "active" : ""}" data-filter="Read">পঠিত (${readCnt})</button>`;
+          tabsEl.querySelectorAll("[data-filter]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              filterMode = btn.dataset.filter;
+              state.msgFilter = filterMode;
+              renderInboxRows();
+            });
           });
-        });
+        }
 
         const q = query.trim().toLowerCase();
         const filtered = allMsgs.filter(m => {
@@ -3522,7 +4310,7 @@
           return true;
         });
 
-        const wrap = el.querySelector("#inboxListWrap");
+        if (!wrap) return;
         if (!filtered.length) {
           wrap.innerHTML = `<div style="text-align:center; padding:28px 14px; color:var(--text-muted); border:1px dashed var(--border); border-radius:12px;">কোনো বার্তা পাওয়া যায়নি।</div>`;
           return;
@@ -3547,11 +4335,24 @@
                   </div>
                   <div class="inbox-meta">
                     <span class="inbox-time">${esc(fmtBnDateTime(m.timestamp))}</span>
-                    <span class="badge ${isUnread ? "badge-red" : "badge-green"}" style="margin-top:3px;">${isUnread ? "অপঠিত" : "পঠিত"}</span>
+                    <div class="inbox-meta-actions">
+                      <span class="badge ${isUnread ? "badge-red" : "badge-green"}">${isUnread ? "অপঠিত" : "পঠিত"}</span>
+                      ${isOwner ? `<button type="button" class="btn btn-danger btn-sm msg-del-row-btn" data-del-id="${esc(m.id)}" title="বার্তা মুছে ফেলুন" aria-label="বার্তা মুছে ফেলুন">${icon("trash", 13)}</button>` : ""}
+                    </div>
                   </div>
                 </div>`;
             }).join("")}
           </div>`;
+
+        if (isOwner) {
+          wrap.querySelectorAll(".msg-del-row-btn").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const targetMsg = allMsgs.find(x => x.id === btn.dataset.delId);
+              if (targetMsg) deleteMessageItem(targetMsg);
+            });
+          });
+        }
 
         wrap.querySelectorAll(".inbox-row").forEach(row => {
           row.addEventListener("click", () => openMessageItem(row.dataset.msgId));
@@ -3564,10 +4365,12 @@
         });
       }
 
-      el.querySelector("#msgSearchInput").addEventListener("input", (e) => {
-        query = e.target.value;
-        renderInboxRows();
-      });
+      if (searchInput) {
+        searchInput.addEventListener("input", (e) => {
+          query = e.target.value;
+          renderInboxRows();
+        });
+      }
 
       renderInboxRows();
     }
