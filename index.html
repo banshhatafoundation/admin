@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>অ্যাডমিন প্যানেল — বাঁশহাটা ফাউন্ডেশন</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #037053;
+      --primary-dark: #024B37;
+      --accent: #E62429;
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-2: #f9fbfa;
+      --text: #16221e;
+      --text-muted: #5a6d66;
+      --border: #dce5e1;
+      --shadow: 0 4px 16px rgba(2, 75, 55, 0.08);
+      --radius: 12px;
+      --success-bg: #e6f4ef;
+      --success-fg: #037053;
+      --danger-bg: #fdebec;
+      --danger-fg: #E62429;
+      --warn-bg: #fff6e5;
+      --warn-fg: #a15c00;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0c1411;
+      --surface: #13201b;
+      --surface-2: #192a23;
+      --text: #e8f1ed;
+      --text-muted: #98aea5;
+      --border: #253b32;
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      --success-bg: #103326;
+      --success-fg: #4fd1a5;
+      --danger-bg: #3b1719;
+      --danger-fg: #ff6b6f;
+      --warn-bg: #36260b;
+      --warn-fg: #ffc069;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(255,255,255,0.16);
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 18px;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .brand small { font-size: 11px; opacity: 0.85; display: block; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.25); }
+    .icon-btn.danger { background: var(--accent); border-color: var(--accent); }
+
+    /* Login Card */
+    .login-wrap {
+      min-height: calc(100vh - 60px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow);
+    }
+    .login-badge {
+      display: inline-block;
+      background: var(--success-bg);
+      color: var(--success-fg);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .login-card h2 { font-size: 20px; margin-bottom: 4px; }
+    .login-card p.sub { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; }
+
+    /* Forms & Inputs */
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea { resize: vertical; min-height: 70px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-danger { background: var(--accent); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-block { width: 100%; }
+
+    /* App Layout */
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .nav-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      scrollbar-width: thin;
+    }
+    .nav-tab {
+      white-space: nowrap;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-head h3 { font-size: 17px; font-weight: 700; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--primary);
+    }
+    .stat-box.red { border-left-color: var(--accent); }
+    .stat-box small { color: var(--text-muted); font-size: 12px; display: block; }
+    .stat-box strong { font-size: 20px; font-weight: 700; display: block; margin-top: 2px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th { font-weight: 700; color: var(--text-muted); background: var(--surface-2); white-space: nowrap; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-green { background: var(--success-bg); color: var(--success-fg); }
+    .badge-red { background: var(--danger-bg); color: var(--danger-fg); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px; z-index: 60;
+    }
+    .modal {
+      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px; right: 20px; left: auto;
+      max-width: 340px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 80;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .toast.ok { background: var(--primary-dark); border-left: 4px solid #4fd1a5; }
+    .toast.err { background: #8f1418; border-left: 4px solid #ff9a9d; }
+
+    @media (max-width: 600px) {
+      .brand h1 { font-size: 14px; }
+      .toast { left: 14px; right: 14px; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">বাঁ</div>
+      <div>
+        <h1>বাঁশহাটা ফাউন্ডেশন</h1>
+        <small id="userBadgeText">অ্যাডমিন ও ব্যবস্থাপনা প্যানেল</small>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন">🌙 ডার্ক</button>
+      <button class="icon-btn danger hidden" id="logoutBtn" type="button">লগআউট</button>
+    </div>
+  </header>
+
+  <!-- LOGIN SCREEN -->
+  <section id="loginSection" class="login-wrap">
+    <div class="login-card">
+      <span class="login-badge">🔒 ২-ধাপ নিরাপদ লগইন</span>
+      <h2>অ্যাডমিন প্যানেল লগইন</h2>
+      <p class="sub">আপনার ইউজার আইডি ও গোপন পিন ব্যবহার করে প্রবেশ করুন।</p>
+
+      <form id="step1Form">
+        <div class="form-group">
+          <label for="loginUserId">ইউজার আইডি (User ID)</label>
+          <input id="loginUserId" type="text" placeholder="যেমন: OWN-001" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginAuthType">প্রবেশের মাধ্যম</label>
+          <select id="loginAuthType">
+            <option value="password">পাসওয়ার্ড (Password)</option>
+            <option value="pin1">পিন-১ (Pin1)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="loginSecret1" id="loginSecret1Label">পাসওয়ার্ড (Password)</label>
+          <input id="loginSecret1" type="password" placeholder="পাসওয়ার্ড লিখুন" required />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="step1Btn">পরবর্তী ধাপ →</button>
+      </form>
+
+      <form id="step2Form" class="hidden">
+        <div class="card" style="padding:10px 12px; margin-bottom:14px; background:var(--surface-2);">
+          <small style="color:var(--text-muted)">ধাপ-১ যাচাইকৃত:</small>
+          <div id="step2UserInfo" style="font-weight:700; font-size:14px;"></div>
+        </div>
+        <div class="form-group">
+          <label for="loginPin2">কনফার্মেশন পিন (Pin2)</label>
+          <input id="loginPin2" type="password" inputmode="numeric" placeholder="Pin2 লিখুন" required />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" type="button" id="backToStep1Btn">← পেছনে</button>
+          <button class="btn btn-primary" style="flex:1" type="submit" id="step2Btn">লগইন সম্পন্ন করুন</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APP -->
+  <main id="appSection" class="app-shell hidden">
+    <nav class="nav-scroll" id="navTabs"></nav>
+    <div id="tabContent"></div>
+  </main>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">তথ্য</h3>
+        <button class="btn btn-outline btn-sm" type="button" id="modalCloseBtn">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzt4jHaEnTm_QjSvJ1hM0yi6VwApQpB1qFLVDO1PaPKRqg-JxtInSy1tkClgsGmtsVh/exec";
+    const SESSION_KEY = "bf_admin_session_v1";
+
+    const state = {
+      session: null,
+      activeTab: "dashboard",
+      step1Pending: null,
+      cache: {}
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function fmtMoney(n) {
+      return "৳ " + Number(n || 0).toLocaleString("en-IN");
+    }
+
+    function showToast(msg, isErr) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast " + (isErr ? "err" : "ok");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add("hidden"), 3500);
+    }
+
+    /* Theme */
+    function initTheme() {
+      const saved = localStorage.getItem("bf_theme") || "light";
+      document.documentElement.setAttribute("data-theme", saved);
+      $("themeToggleBtn").textContent = saved === "dark" ? "☀️ লাইট" : "🌙 ডার্ক";
+    }
+    $("themeToggleBtn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("bf_theme", next);
+      $("themeToggleBtn").textContent = next === "dark" ? "☀️ লাইট" : "🌙 ডার্ক";
+    });
+
+    /* API Helpers */
+    async function apiGet(report, params) {
+      const qs = new URLSearchParams(Object.assign({ report, nocache: "1" }, params || {}));
+      const res = await fetch(API_URL + "?" + qs.toString());
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "ডেটা লোড ব্যর্থ হয়েছে");
+      return data;
+    }
+
+    function forceLogout(msg) {
+      sessionStorage.removeItem(SESSION_KEY);
+      state.session = null;
+      state.step1Pending = null;
+      state.cache = {};
+      closeModal();
+      $("appSection").classList.add("hidden");
+      $("logoutBtn").classList.add("hidden");
+      $("loginSection").classList.remove("hidden");
+      $("step2Form").classList.add("hidden");
+      $("step1Form").classList.remove("hidden");
+      $("userBadgeText").textContent = "অ্যাডমিন ও ব্যবস্থাপনা প্যানেল";
+      if (msg) showToast(msg, true);
+    }
+
+    async function apiPost(payload) {
+      const body = Object.assign({}, payload);
+      if (state.session && state.session.sessionToken && !body.sessionToken) {
+        body.sessionToken = state.session.sessionToken;
+      }
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.authRequired) {
+        forceLogout(data.error || "সেশন মেয়াদোত্তীর্ণ বা অনুমোদিত নয়।");
+        throw new Error(data.error || "সেশন মেয়াদোত্তীর্ণ");
+      }
+      if (!data.success) throw new Error(data.error || "অপারেশন ব্যর্থ হয়েছে");
+      return data;
+    }
+
+    /* Modal */
+    function openModal(title, html) {
+      $("modalTitle").textContent = title;
+      $("modalBody").innerHTML = html;
+      $("modalBackdrop").classList.remove("hidden");
+    }
+    function closeModal() {
+      $("modalBackdrop").classList.add("hidden");
+      $("modalBody").innerHTML = "";
+    }
+    $("modalCloseBtn").addEventListener("click", closeModal);
+    $("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target === $("modalBackdrop")) closeModal();
+    });
+
+    /* Auth Flow */
+    $("loginAuthType").addEventListener("change", () => {
+      const isPin1 = $("loginAuthType").value === "pin1";
+      $("loginSecret1Label").textContent = isPin1 ? "পিন-১ (Pin1)" : "পাসওয়ার্ড (Password)";
+      $("loginSecret1").placeholder = isPin1 ? "Pin1 লিখুন" : "পাসওয়ার্ড লিখুন";
+    });
+
+    $("step1Form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("step1Btn");
+      btn.disabled = true;
+      try {
+        const userId = $("loginUserId").value.trim();
+        const mode = $("loginAuthType").value;
+        const secret = $("loginSecret1").value.trim();
+        const payload = { action: "login_step1", userId };
+        if (mode === "pin1") payload.pin1 = secret;
+        else payload.password = secret;
+
+        const res = await apiPost(payload);
+        state.step1Pending = { userId: res.userId, fullName: res.fullName, role: res.role, tempToken: res.tempToken };
+        $("step2UserInfo").textContent = `${res.fullName} (${res.userId}) — ${res.role}`;
+        $("step1Form").classList.add("hidden");
+        $("step2Form").classList.remove("hidden");
+        $("loginPin2").focus();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("backToStep1Btn").addEventListener("click", () => {
+      state.step1Pending = null;
+      $("step2Form").classList.add("hidden");
+      $("step1Form").classList.remove("hidden");
+    });
+
+    $("step2Form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.step1Pending) return;
+      const btn = $("step2Btn");
+      btn.disabled = true;
+      try {
+        const pin2 = $("loginPin2").value.trim();
+        const res = await apiPost({
+          action: "login_step2",
+          tempToken: state.step1Pending.tempToken,
+          pin2
+        });
+        state.session = { user: res.user, sessionToken: res.sessionToken };
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
+        $("step2Form").reset();
+        $("step1Form").reset();
+        enterApp();
+        showToast("স্বাগতম, " + res.user.fullName);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      const token = state.session && state.session.sessionToken;
+      forceLogout("");
+      if (token) {
+        try {
+          await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "logout", sessionToken: token })
+          });
+        } catch (e) {}
+      }
+      showToast("সফলভাবে লগআউট হয়েছে");
+    });
+
+    /* Navigation */
+    function getAllowedTabs(role) {
+      const tabs = [
+        { id: "dashboard", label: "📊 ড্যাশবোর্ড" },
+        { id: "members", label: "👥 সদস্য" },
+        { id: "transactions", label: "💳 লেনদেন" }
+      ];
+      if (role === "Owner" || role === "Admin") {
+        tabs.push(
+          { id: "committee", label: "🏛️ কমিটি" },
+          { id: "donors", label: "🤝 দাতা" },
+          { id: "distributions", label: "🎁 বিতরণ" }
+        );
+      }
+      if (role === "Owner") {
+        tabs.push(
+          { id: "settings", label: "⚙️ সেটিংস" },
+          { id: "users", label: "🛡️ ইউজার" },
+          { id: "audit", label: "📜 অডিট লগ" }
+        );
+      }
+      tabs.push({ id: "profile", label: "🔑 প্রোফাইল ও পিন" });
+      return tabs;
+    }
+
+    function enterApp() {
+      const u = state.session.user;
+      $("loginSection").classList.add("hidden");
+      $("appSection").classList.remove("hidden");
+      $("logoutBtn").classList.remove("hidden");
+      $("userBadgeText").textContent = `${u.fullName} (${u.role})`;
+      state.activeTab = "dashboard";
+      renderNav();
+      loadTab("dashboard");
+    }
+
+    function renderNav() {
+      const tabs = getAllowedTabs(state.session.user.role);
+      $("navTabs").innerHTML = tabs.map(t =>
+        `<button class="nav-tab ${t.id === state.activeTab ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`
+      ).join("");
+      $("navTabs").querySelectorAll(".nav-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          renderNav();
+          loadTab(state.activeTab);
+        });
+      });
+    }
+
+    async function loadTab(tab) {
+      const container = $("tabContent");
+      container.innerHTML = `<div class="card">লোড হচ্ছে...</div>`;
+      try {
+        if (tab === "dashboard") await renderDashboard(container);
+        else if (tab === "members") await renderMembers(container);
+        else if (tab === "transactions") await renderTransactions(container);
+        else if (tab === "committee") await renderCommittee(container);
+        else if (tab === "donors") await renderDonors(container);
+        else if (tab === "distributions") await renderDistributions(container);
+        else if (tab === "settings") await renderSettings(container);
+        else if (tab === "users") await renderUsers(container);
+        else if (tab === "audit") await renderAudit(container);
+        else if (tab === "profile") renderProfile(container);
+      } catch (err) {
+        container.innerHTML = `<div class="card" style="color:var(--accent)">ত্রুটি: ${esc(err.message)}</div>`;
+      }
+    }
+
+    /* 1. Dashboard */
+    async function renderDashboard(el) {
+      const d = await apiGet("dashboard");
+      const f = d.financial || {}, m = d.members || {}, c = d.counts || {}, a = d.accounts || {};
+      el.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-box"><small>নিট ফান্ড</small><strong>${fmtMoney(f.netFund)}</strong></div>
+          <div class="stat-box"><small>মোট আয়</small><strong>${fmtMoney(f.totalIncome)}</strong></div>
+          <div class="stat-box red"><small>মোট ব্যয়</small><strong>${fmtMoney(f.totalExpense)}</strong></div>
+          <div class="stat-box"><small>সক্রিয় / নিষ্ক্রিয় সদস্য</small><strong>${m.active || 0} / ${m.inactive || 0}</strong></div>
+          <div class="stat-box"><small>উপকারভোগী</small><strong>${c.beneficiaries || 0} জন</strong></div>
+          <div class="stat-box"><small>মোট লেনদেন</small><strong>${c.transactions || 0} টি</strong></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>অ্যাকাউন্ট ভিত্তিক স্থিতি (${esc(f.reportMonth || "")})</h3><span class="badge badge-green">${esc(a.auditStatus || "OK")}</span></div>
+          <div class="stats-grid" style="margin-bottom:0">
+            <div class="stat-box"><small>ক্যাশ</small><strong>${fmtMoney(a.Cash)}</strong></div>
+            <div class="stat-box"><small>বিকাশ</small><strong>${fmtMoney(a.Bkash)}</strong></div>
+            <div class="stat-box"><small>নগদ</small><strong>${fmtMoney(a.Nagad)}</strong></div>
+            <div class="stat-box"><small>রকেট</small><strong>${fmtMoney(a.Rocket)}</strong></div>
+            <div class="stat-box"><small>ব্যাংক</small><strong>${fmtMoney(a.Bank)}</strong></div>
+          </div>
+        </div>`;
+    }
+
+    /* 2. Members */
+    async function renderMembers(el) {
+      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
+      const data = await apiGet("members");
+      state.cache.members = data.list || [];
+
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <h3>সদস্য তালিকা (${data.total})</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input id="memberSearch" type="search" placeholder="আইডি বা নাম খুঁজুন..." style="width:200px;" />
+              ${canEdit ? `<button class="btn btn-primary btn-sm" id="addMemberBtn">+ নতুন সদস্য</button>` : ""}
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>যোগদান</th><th>বকেয়া</th><th>স্ট্যাটাস</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
+              <tbody id="membersTbody"></tbody>
+            </table>
+          </div>
+        </div>`;
+
+      function draw(list) {
+        $("membersTbody").innerHTML = list.map(m => `
+          <tr>
+            <td><strong>${esc(m.memberId)}</strong></td>
+            <td>${esc(m.name)}<br><small style="color:var(--text-muted)">${esc(m.fatherName)}</small></td>
+            <td><span class="badge ${m.memberType === "Primary" ? "badge-warn" : "badge-green"}">${esc(m.memberType)}</span></td>
+            <td>${esc(m.joinDate)}</td>
+            <td>${m.unpaidStreak} মাস</td>
+            <td><span class="badge ${m.status.toLowerCase() === "active" ? "badge-green" : "badge-red"}">${esc(m.status)}</span></td>
+            ${canEdit ? `<td>
+              <button class="btn btn-outline btn-sm" onclick="editMemberModal('${esc(m.memberId)}')">এডিট</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteMember('${esc(m.memberId)}')">মুছুন</button>
+            </td>` : ""}
+          </tr>`).join("");
+      }
+      draw(state.cache.members);
+
+      $("memberSearch").addEventListener("input", (e) => {
+        const q = e.target.value.toLowerCase();
+        draw(state.cache.members.filter(m => (m.memberId + " " + m.name).toLowerCase().includes(q)));
+      });
+      if (canEdit) $("addMemberBtn").addEventListener("click", () => openMemberModal(null));
+    }
+
+    window.openMemberModal = function(existing) {
+      const isEdit = !!existing;
+      openModal(isEdit ? "সদস্য আপডেট" : "নতুন সদস্য যোগ", `
+        <form id="memberForm">
+          <div class="grid-2">
+            <div class="form-group"><label>সদস্য আইডি</label><input name="memberId" value="${esc(existing?.memberId || "")}" ${isEdit ? "readonly" : "required"} /></div>
+            <div class="form-group"><label>সদস্যের ধরন</label>
+              <select name="memberType">
+                <option value="Primary" ${(existing?.memberType || "Primary") === "Primary" ? "selected" : ""}>Primary</option>
+                <option value="Permanent" ${existing?.memberType === "Permanent" ? "selected" : ""}>Permanent</option>
+              </select>
+            </div>
+            <div class="form-group"><label>নাম</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
+            <div class="form-group"><label>পিতার নাম</label><input name="fatherName" value="${esc(existing?.fatherName || "")}" /></div>
+            ${!isEdit ? `
+              <div class="form-group"><label>মোবাইল</label><input name="mobile" /></div>
+              <div class="form-group"><label>পেশা</label><input name="occupation" /></div>
+              <div class="form-group"><label>ঠিকানা</label><input name="address" /></div>
+              <div class="form-group"><label>মাসিক চাঁদা</label><input name="monthlyFee" type="number" value="100" /></div>
+            ` : ""}
+            <div class="form-group"><label>স্ট্যাটাস</label>
+              <select name="status">
+                <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
+                <option value="Inactive" ${existing?.status === "Inactive" ? "selected" : ""}>Inactive</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "সংরক্ষণ করুন"}</button>
+        </form>`);
+      $("memberForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          if (isEdit) {
+            await apiPost({ action: "update_member", memberId: existing.memberId, data: fd });
+            showToast("সদস্য আপডেট হয়েছে");
+          } else {
+            await apiPost({ action: "add_member", data: fd });
+            showToast("নতুন সদস্য যোগ হয়েছে");
+          }
+          closeModal();
+          loadTab("members");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+    window.editMemberModal = (id) => openMemberModal(state.cache.members.find(m => m.memberId === id));
+    window.deleteMember = async (id) => {
+      if (!confirm(id + " সদস্যকে মুছে ফেলতে চান?")) return;
+      try {
+        await apiPost({ action: "delete_member", memberId: id });
+        showToast("সদস্য মুছে ফেলা হয়েছে");
+        loadTab("members");
+      } catch (err) { showToast(err.message, true); }
+    };
+
+    /* 3. Transactions */
+    async function renderTransactions(el) {
+      const role = state.session.user.role;
+      const isAdmin = role === "Owner" || role === "Admin";
+      const data = await apiGet("transactions", { limit: 30 });
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <h3>সাম্প্রতিক লেনদেন (${data.total})</h3>
+            <button class="btn btn-primary btn-sm" id="addTxBtn">${isAdmin ? "+ নতুন লেনদেন" : "+ ড্রাফট এন্ট্রি"}</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>নং</th><th>তারিখ</th><th>ধরন</th><th>খাত</th><th>পরিমাণ</th><th>মাধ্যম</th>${isAdmin ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
+              <tbody>
+                ${(data.items || []).map(tx => `
+                  <tr>
+                    <td>${esc(tx.publicNo || "-")}</td>
+                    <td>${esc(tx.date)}</td>
+                    <td><span class="badge ${tx.type === "Income" ? "badge-green" : "badge-red"}">${esc(tx.type)}</span></td>
+                    <td>${esc(tx.category)}</td>
+                    <td><strong>${fmtMoney(tx.amount)}</strong></td>
+                    <td>${esc(tx.method)}</td>
+                    ${isAdmin ? `<td>${tx.publicNo ? `<button class="btn btn-danger btn-sm" onclick="deleteTx('${esc(tx.publicNo)}')">মুছুন</button>` : "-"}</td>` : ""}
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      $("addTxBtn").addEventListener("click", () => openTxModal(isAdmin));
+    }
+
+    function openTxModal(isAdmin) {
+      openModal(isAdmin ? "নতুন লেনদেন যোগ" : "বেসিক/ড্রাফট লেনদেন এন্ট্রি", `
+        <form id="txForm">
+          <div class="grid-2">
+            <div class="form-group"><label>তারিখ</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>ধরন</label>
+              <select name="type"><option value="Income">Income</option><option value="Expense">Expense</option><option value="Transfer">Transfer</option></select>
+            </div>
+            <div class="form-group"><label>খাত (Category)</label><input name="category" placeholder="Member Contribution / Donation" required /></div>
+            <div class="form-group"><label>পরিমাণ (৳)</label><input name="amount" type="number" required /></div>
+            <div class="form-group"><label>মাধ্যম</label>
+              <select name="method"><option>Cash</option><option>Bkash</option><option>Nagad</option><option>Rocket</option><option>Bank</option></select>
+            </div>
+            <div class="form-group"><label>সদস্য আইডি (যদি থাকে)</label><input name="memberId" /></div>
+            <div class="form-group"><label>ট্রানজেকশন আইডি</label><input name="transactionId" /></div>
+            ${isAdmin ? `<div class="form-group"><label>পাবলিক রসিদ নং</label><input name="publicNo" placeholder="TX-..." /></div>` : ""}
+          </div>
+          <div class="form-group"><label>নোট</label><input name="note" /></div>
+          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+        </form>`);
+      $("txForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          if (isAdmin) await apiPost({ action: "add_transaction", data: fd });
+          else await apiPost({ action: "add_basic_entry", entryType: "transaction_draft", data: fd });
+          showToast("লেনদেন সংরক্ষিত হয়েছে");
+          closeModal();
+          loadTab("transactions");
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+    window.deleteTx = async (publicNo) => {
+      if (!confirm(publicNo + " লেনদেনটি মুছে ফেলতে চান?")) return;
+      try {
+        await apiPost({ action: "delete_transaction", publicNo });
+        showToast("লেনদেন মুছে ফেলা হয়েছে");
+        loadTab("transactions");
+      } catch (err) { showToast(err.message, true); }
+    };
+
+    /* 4. Committee */
+    async function renderCommittee(el) {
+      const data = await apiGet("committee");
+      state.cache.committee = data.list || [];
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head"><h3>কার্যনির্বাহী কমিটি (৭ সদস্য)</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ক্রম</th><th>পদবী</th><th>সদস্য আইডি</th><th>নাম (অটো)</th><th>মেয়াদ</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+              <tbody>
+                ${state.cache.committee.map(c => `
+                  <tr>
+                    <td>${c.positionOrder}</td>
+                    <td><strong>${esc(c.designation)}</strong></td>
+                    <td>${esc(c.memberId || "-")}</td>
+                    <td>${esc(c.memberName || "-")}</td>
+                    <td>${esc(c.term || "-")}</td>
+                    <td><span class="badge badge-green">${esc(c.status || "Active")}</span></td>
+                    <td><button class="btn btn-outline btn-sm" onclick="editCommitteeModal(${c.positionOrder})">আপডেট</button></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+    window.editCommitteeModal = (pos) => {
+      const c = state.cache.committee.find(x => x.positionOrder === pos);
+      if (!c) return;
+      openModal("কমিটি পদ আপডেট — " + c.designation, `
+        <form id="commForm">
+          <div class="form-group"><label>সদস্য আইডি (নাম অটো-সিঙ্ক হবে)</label><input name="memberId" value="${esc(c.memberId)}" placeholder="যেমন: BF-001" /></div>
+          <div class="form-group"><label>দায়িত্ব বিবরণ</label><textarea name="roleDescription">${esc(c.roleDescription)}</textarea></div>
+          <div class="grid-2">
+            <div class="form-group"><label>মেয়াদ (Term)</label><input name="term" value="${esc(c.term)}" placeholder="2026-2028" /></div>
+            <div class="form-group"><label>স্ট্যাটাস</label>
+              <select name="status"><option value="Active" ${c.status === "Active" ? "selected" : ""}>Active</option><option value="Inactive" ${c.status === "Inactive" ? "selected" : ""}>Inactive</option></select>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">আপডেট করুন</button>
+        </form>`);
+      $("commForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        fd.positionOrder = c.positionOrder;
+        fd.designation = c.designation;
+        try {
+          await apiPost({ action: "update_committee", data: fd });
+          showToast("কমিটি আপডেট হয়েছে");
+          closeModal();
+          loadTab("committee");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+
+    /* 5. Donors */
+    async function renderDonors(el) {
+      const res = await apiPost({ action: "manage_donors", subAction: "list" });
+      state.cache.donors = res.list || [];
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <h3>দাতা তালিকা (${state.cache.donors.length})</h3>
+            <button class="btn btn-primary btn-sm" id="addDonorBtn">+ নতুন দাতা</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>ধরন</th><th>মোট দান</th><th>পাবলিক</th><th>অ্যাকশন</th></tr></thead>
+              <tbody>
+                ${state.cache.donors.map(d => `
+                  <tr>
+                    <td>${esc(d.donorId)}</td>
+                    <td><strong>${esc(d.name)}</strong></td>
+                    <td>${esc(d.type)}</td>
+                    <td>${fmtMoney(d.totalDonated)}</td>
+                    <td><span class="badge ${d.showPublicly.toLowerCase() === "yes" ? "badge-green" : "badge-warn"}">${esc(d.showPublicly)}</span></td>
+                    <td>
+                      <button class="btn btn-outline btn-sm" onclick="openDonorModal('${esc(d.donorId)}')">এডিট</button>
+                      <button class="btn btn-danger btn-sm" onclick="deleteDonor('${esc(d.donorId)}')">মুছুন</button>
+                    </td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      $("addDonorBtn").addEventListener("click", () => openDonorModal(null));
+    }
+    window.openDonorModal = (id) => {
+      const existing = id ? state.cache.donors.find(d => d.donorId === id) : null;
+      const isEdit = !!existing;
+      openModal(isEdit ? "দাতা আপডেট" : "নতুন দাতা যোগ", `
+        <form id="donorForm">
+          <div class="grid-2">
+            <div class="form-group"><label>দাতা আইডি</label><input name="donorId" value="${esc(existing?.donorId || "")}" ${isEdit ? "readonly" : "required"} placeholder="DNR-001" /></div>
+            <div class="form-group"><label>নাম</label><input name="name" value="${esc(existing?.name || "")}" required /></div>
+            <div class="form-group"><label>ধরন</label>
+              <select name="type"><option ${existing?.type === "Regular" ? "selected" : ""}>Regular</option><option ${existing?.type === "One-time" ? "selected" : ""}>One-time</option></select>
+            </div>
+            <div class="form-group"><label>মোট দান (৳)</label><input name="totalDonated" type="number" value="${esc(existing?.totalDonated || 0)}" /></div>
+            <div class="form-group"><label>সর্বশেষ দানের তারিখ</label><input name="lastDonationDate" type="date" value="${esc(existing?.lastDonationDate || new Date().toISOString().slice(0, 10))}" /></div>
+            <div class="form-group"><label>ওয়েবসাইটে দেখাবে?</label>
+              <select name="showPublicly"><option value="Yes" ${existing?.showPublicly !== "No" ? "selected" : ""}>Yes</option><option value="No" ${existing?.showPublicly === "No" ? "selected" : ""}>No</option></select>
+            </div>
+          </div>
+          <div class="form-group"><label>নোট</label><input name="note" value="${esc(existing?.note || "")}" /></div>
+          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+        </form>`);
+      $("donorForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "manage_donors", subAction: isEdit ? "edit" : "add", donorId: fd.donorId, data: fd });
+          showToast("দাতার তথ্য সংরক্ষিত হয়েছে");
+          closeModal();
+          loadTab("donors");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+    window.deleteDonor = async (donorId) => {
+      if (!confirm(donorId + " দাতাকে মুছে ফেলতে চান?")) return;
+      try {
+        await apiPost({ action: "manage_donors", subAction: "delete", donorId });
+        showToast("দাতা মুছে ফেলা হয়েছে");
+        loadTab("donors");
+      } catch (err) { showToast(err.message, true); }
+    };
+
+    /* 6. Distributions */
+    async function renderDistributions(el) {
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head"><h3>নতুন বিতরণ / সহায়তা রেকর্ড যোগ</h3></div>
+          <form id="distForm">
+            <div class="grid-2">
+              <div class="form-group"><label>বিতরণ আইডি</label><input name="distId" placeholder="DIST-..." /></div>
+              <div class="form-group"><label>তারিখ</label><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+              <div class="form-group"><label>বিষয় (Subject)</label><input name="subject" required placeholder="যেমন: শীতবস্ত্র বিতরণ" /></div>
+              <div class="form-group"><label>উপকারভোগীর নাম</label><input name="name" required /></div>
+              <div class="form-group"><label>পিতা / স্বামীর নাম</label><input name="fatherName" /></div>
+              <div class="form-group"><label>পাড়া / গ্রাম</label><input name="para" /></div>
+              <div class="form-group"><label>ক্যাটাগরি</label><input name="category" placeholder="স্বাস্থ্য / শিক্ষা / ত্রাণ" /></div>
+              <div class="form-group"><label>রেফারেন্স সদস্য আইডি</label><input name="refMemberId" /></div>
+            </div>
+            <div class="form-group"><label>বিস্তারিত</label><textarea name="details"></textarea></div>
+            <button class="btn btn-primary" type="submit">বিতরণ রেকর্ড সংরক্ষণ করুন</button>
+          </form>
+        </div>`;
+      $("distForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "add_distribution", data: fd });
+          showToast("বিতরণ রেকর্ড যোগ হয়েছে");
+          e.target.reset();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+
+    /* 7. Settings (Owner Only) */
+    async function renderSettings(el) {
+      const data = await apiGet("settings");
+      const settings = data.settings || {};
+      const keys = Object.keys(settings);
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head"><h3>প্রতিষ্ঠান ও অ্যাপ সেটিংস (Owner)</h3></div>
+          <form id="settingsForm">
+            <div class="grid-2">
+              ${keys.map(k => `
+                <div class="form-group">
+                  <label>${esc(k)}</label>
+                  <input name="${esc(k)}" value="${esc(settings[k])}" />
+                </div>`).join("")}
+            </div>
+            <button class="btn btn-primary" type="submit">সেটিংস সংরক্ষণ করুন</button>
+          </form>
+        </div>`;
+      $("settingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "update_settings", settings: fd });
+          showToast("সেটিংস সফলভাবে আপডেট হয়েছে");
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+
+    /* 8. User Management (Owner Only) */
+    async function renderUsers(el) {
+      const res = await apiPost({ action: "manage_users", subAction: "list" });
+      state.cache.users = res.users || [];
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <h3>ইউজার ব্যবস্থাপনা (${state.cache.users.length})</h3>
+            <button class="btn btn-primary btn-sm" id="addUserBtn">+ নতুন ইউজার</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>রোল</th><th>স্ট্যাটাস</th><th>সর্বশেষ লগইন</th><th>অ্যাকশন</th></tr></thead>
+              <tbody>
+                ${state.cache.users.map(u => `
+                  <tr>
+                    <td><strong>${esc(u.userId)}</strong></td>
+                    <td>${esc(u.fullName)}</td>
+                    <td><span class="badge badge-warn">${esc(u.role)}</span></td>
+                    <td><span class="badge ${u.status === "Active" ? "badge-green" : "badge-red"}">${esc(u.status)}</span></td>
+                    <td>${esc(u.lastLogin || "-")}</td>
+                    <td>
+                      <button class="btn btn-outline btn-sm" onclick="openUserModal('${esc(u.userId)}')">এডিট</button>
+                      <button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.userId)}')">মুছুন</button>
+                    </td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      $("addUserBtn").addEventListener("click", () => openUserModal(null));
+    }
+    window.openUserModal = (uid) => {
+      const existing = uid ? state.cache.users.find(u => u.userId === uid) : null;
+      const isEdit = !!existing;
+      openModal(isEdit ? "ইউজার আপডেট" : "নতুন ইউজার তৈরি", `
+        <form id="userForm">
+          <div class="grid-2">
+            <div class="form-group"><label>ইউজার আইডি</label><input name="userId" value="${esc(existing?.userId || "")}" ${isEdit ? "readonly" : "required"} placeholder="ADM-001" /></div>
+            <div class="form-group"><label>পুরো নাম</label><input name="fullName" value="${esc(existing?.fullName || "")}" required /></div>
+            <div class="form-group"><label>রোল</label>
+              <select name="role">
+                <option value="Owner" ${existing?.role === "Owner" ? "selected" : ""}>Owner</option>
+                <option value="Admin" ${existing?.role === "Admin" ? "selected" : ""}>Admin</option>
+                <option value="User" ${(existing?.role || "User") === "User" ? "selected" : ""}>User</option>
+              </select>
+            </div>
+            <div class="form-group"><label>স্ট্যাটাস</label>
+              <select name="status">
+                <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>Active</option>
+                <option value="Inactive" ${existing?.status === "Inactive" ? "selected" : ""}>Inactive</option>
+              </select>
+            </div>
+            <div class="form-group"><label>পাসওয়ার্ড ${isEdit ? "(খালি রাখলে অপরিবর্তিত)" : ""}</label><input name="password" type="password" ${isEdit ? "" : "required"} /></div>
+            <div class="form-group"><label>Pin1</label><input name="pin1" ${isEdit ? "" : "required"} /></div>
+            <div class="form-group"><label>Pin2</label><input name="pin2" ${isEdit ? "" : "required"} /></div>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">সংরক্ষণ করুন</button>
+        </form>`);
+      $("userForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "manage_users", subAction: isEdit ? "edit" : "add", targetUserId: fd.userId, data: fd });
+          showToast("ইউজার সংরক্ষিত হয়েছে");
+          closeModal();
+          loadTab("users");
+        } catch (err) { showToast(err.message, true); }
+      });
+    };
+    window.deleteUser = async (uid) => {
+      if (!confirm(uid + " ইউজারকে মুছে ফেলতে চান?")) return;
+      try {
+        await apiPost({ action: "manage_users", subAction: "delete", targetUserId: uid });
+        showToast("ইউজার মুছে ফেলা হয়েছে");
+        loadTab("users");
+      } catch (err) { showToast(err.message, true); }
+    };
+
+    /* 9. Audit Logs (Owner Only) */
+    async function renderAudit(el) {
+      const res = await apiPost({ action: "get_audit_logs", limit: 100 });
+      const logs = res.logs || [];
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-head"><h3>অডিট লগ (সর্বশেষ ${logs.length} টি)</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>সময়</th><th>ইউজার</th><th>রোল</th><th>অ্যাকশন</th><th>টার্গেট</th><th>বিস্তারিত</th></tr></thead>
+              <tbody>
+                ${logs.map(l => `
+                  <tr>
+                    <td>${esc(l.timestamp)}</td>
+                    <td><strong>${esc(l.userId)}</strong></td>
+                    <td>${esc(l.role)}</td>
+                    <td><span class="badge badge-green">${esc(l.action)}</span></td>
+                    <td>${esc(l.target)}</td>
+                    <td><small>${esc(l.details)}</small></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    /* 10. My Profile & Security */
+    function renderProfile(el) {
+      const u = state.session.user;
+      el.innerHTML = `
+        <div class="card" style="max-width:520px;">
+          <div class="card-head"><h3>আমার প্রোফাইল ও নিরাপত্তা</h3><span class="badge badge-green">${esc(u.role)}</span></div>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">ইউজার: <strong>${esc(u.fullName)}</strong> (${esc(u.userId)})</p>
+          <form id="credForm">
+            <div class="form-group"><label>নতুন পাসওয়ার্ড (ঐচ্ছিক)</label><input name="newPassword" type="password" placeholder="পরিবর্তন করতে চাইলে লিখুন" /></div>
+            <div class="form-group"><label>নতুন Pin1 (ঐচ্ছিক)</label><input name="newPin1" type="password" inputmode="numeric" /></div>
+            <div class="form-group"><label>নতুন Pin2 (ঐচ্ছিক)</label><input name="newPin2" type="password" inputmode="numeric" /></div>
+            <button class="btn btn-primary" type="submit">পাসওয়ার্ড / পিন আপডেট করুন</button>
+          </form>
+        </div>`;
+      $("credForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await apiPost({ action: "update_own_credentials", newPassword: fd.newPassword, newPin1: fd.newPin1, newPin2: fd.newPin2 });
+          showToast("নিরাপত্তা তথ্য আপডেট হয়েছে");
+          e.target.reset();
+        } catch (err) { showToast(err.message, true); }
+      });
+    }
+
+    /* Init */
+    initTheme();
+    try {
+      const saved = sessionStorage.getItem(SESSION_KEY);
+      if (saved) {
+        state.session = JSON.parse(saved);
+        if (state.session && state.session.user && state.session.sessionToken) enterApp();
+      }
+    } catch (e) { sessionStorage.removeItem(SESSION_KEY); }
+  </script>
+</body>
+</html>
