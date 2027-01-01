@@ -2264,7 +2264,9 @@
 
     /* 6B. Dedicated Top-Level Projects Tab */
     async function renderProjectsTab(el) {
-      const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
+      const role = state.session.user.role;
+      const canEdit = ["Owner", "Admin"].includes(role);
+      const canDelete = (role === "Owner");
       const res = await apiPost({ action: "get_projects" });
       const draftRes = canEdit
         ? await apiPost({ action: "get_distribution_drafts" }).catch(() => ({ drafts: [] }))
@@ -2329,6 +2331,7 @@
                     <button class="btn btn-outline btn-sm view-proj-final-btn" data-subj="${esc(p.projectName)}">👁️ চূড়ান্ত তালিকা</button>
                   ` : (canEdit ? `
                     <button class="btn btn-outline btn-sm" onclick="openProjectModal('${esc(p.projectId)}')">এডিট</button>
+                    ${canDelete ? `<button class="btn btn-danger btn-sm delete-proj-btn" data-pid="${esc(p.projectId)}">মুছুন</button>` : ""}
                     ${p.status === "Active" ? `<button class="btn btn-outline btn-sm send-proj-push-btn" data-pid="${esc(p.projectId)}">📢 নোটিফিকেশন</button>` : ""}
                     <button class="btn btn-primary btn-sm" onclick="openFinalizeProjectModal('${esc(p.projectId)}')">🚀 চূড়ান্ত করুন (Finalize)</button>
                   ` : `<span class="badge badge-warn">চলমান / পরিকল্পনাধীন</span>`)}
@@ -2343,6 +2346,18 @@
         grid.querySelectorAll(".send-proj-push-btn").forEach(btn => {
           btn.addEventListener("click", () => openPushNotificationModal(btn.dataset.pid));
         });
+        if (canDelete) {
+          grid.querySelectorAll(".delete-proj-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              if (!confirm("এই প্রজেক্টটি স্থায়ীভাবে মুছে ফেলতে চান?")) return;
+              try {
+                const res = await apiPost({ action: "delete_project", projectId: btn.dataset.pid });
+                showToast(res.message || "প্রজেক্ট মুছে ফেলা হয়েছে");
+                loadTab("projects");
+              } catch (err) { showToast(err.message, true); }
+            });
+          });
+        }
       }
 
       drawProjects();
