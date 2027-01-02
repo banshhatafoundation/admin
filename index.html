@@ -500,6 +500,13 @@
       background: var(--warn-bg) !important;
       border-left: 4px solid #e69500;
     }
+    .own-draft-row {
+      background: rgba(3, 112, 83, 0.055);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    [data-theme="dark"] .own-draft-row {
+      background: rgba(16, 185, 129, 0.10);
+    }
     .fade-in { animation: fadeSlideUp 0.22s ease; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes fadeSlideUp {
@@ -796,6 +803,98 @@
     .bf-confirm-cancel { background: var(--surface-2); color: var(--text); border-color: var(--border); }
     .bf-confirm-ok.danger { background: var(--accent); color: #fff; }
     .bf-confirm-ok.info { background: var(--primary); color: #fff; }
+
+    /* Centered Login Welcome & Security Warning Popup */
+    .welcome-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(10, 20, 16, 0.56);
+      backdrop-filter: blur(4px);
+      z-index: 95;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+    .welcome-backdrop.show { opacity: 1; }
+    .welcome-card {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -48%) scale(0.95);
+      width: min(92vw, 440px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 16px;
+      padding: 24px 22px 26px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.28);
+      text-align: center;
+      overflow: hidden;
+      opacity: 0;
+      transition: transform 0.28s ease, opacity 0.25s ease;
+    }
+    .welcome-backdrop.show .welcome-card {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
+    .welcome-close {
+      position: absolute; top: 10px; right: 12px;
+      background: transparent; border: none; color: var(--text-muted);
+      font-size: 20px; line-height: 1; cursor: pointer;
+      width: 28px; height: 28px; border-radius: 8px;
+      display: grid; place-items: center;
+    }
+    .welcome-close:hover { background: var(--surface-2); color: var(--text); }
+    .welcome-shield {
+      width: 56px; height: 56px; margin: 0 auto 12px;
+      border-radius: 50%;
+      background: var(--success-bg); color: var(--success-fg);
+      border: 2px solid var(--border);
+      display: grid; place-items: center;
+    }
+    .welcome-title { font-size: 19px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .welcome-role-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 11px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success-fg);
+      font-size: 12px; font-weight: 700; margin-bottom: 14px;
+    }
+    .welcome-warn-box {
+      background: var(--warn-bg); color: var(--warn-fg);
+      border: 1px solid rgba(230, 36, 41, 0.28);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px; padding: 12px 13px;
+      font-size: 13px; line-height: 1.55; text-align: left;
+    }
+    [data-theme="dark"] .welcome-warn-box {
+      background: rgba(230, 36, 41, 0.14);
+      color: #ffd5d6;
+      border-color: rgba(255, 107, 111, 0.35);
+    }
+    .welcome-progress-track {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: 4px; background: var(--surface-2);
+    }
+    .welcome-progress-bar {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transform-origin: left center;
+      transition: transform 4.8s linear;
+    }
+
+    /* Clean Branded Admin Footer */
+    .admin-footer {
+      margin-top: 26px;
+      padding: 16px 12px 10px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .admin-footer-main { font-weight: 600; color: var(--text); font-size: 13px; margin-bottom: 3px; }
+    .admin-footer-links {
+      display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+      margin-top: 4px; font-size: 12px;
+    }
+    .admin-footer-links a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .admin-footer-links a:hover { text-decoration: underline; }
+    [data-theme="dark"] .admin-footer-links a { color: #4fd1a5; }
   </style>
 </head>
 <body>
@@ -809,6 +908,7 @@
     </div>
     <div class="topbar-actions">
       <button class="icon-btn hidden" id="inboxBtn" type="button" title="বার্তা ইনবক্স"></button>
+      <button class="icon-btn hidden" id="pushTopBtn" type="button" title="অ্যাপ পুশ নোটিফিকেশন"></button>
       <button class="icon-btn hidden" id="refreshBtn" type="button" title="রিফ্রেশ"></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন"></button>
       <button class="icon-btn danger hidden" id="logoutBtn" type="button">লগআউট</button>
@@ -854,6 +954,15 @@
   <main id="appSection" class="app-shell hidden">
     <nav class="nav-scroll" id="navTabs"></nav>
     <div id="tabContent"></div>
+    <footer class="admin-footer" id="adminFooter">
+      <div class="admin-footer-main">© ২০২৭ বাঁশহাটা ফাউন্ডেশন • বাঁশহাটা, ভেলাবাড়ি, সারিয়াকান্দি, বগুড়া • ১০০% অরাজনৈতিক ও অলাভজনক মানবিক সংগঠন</div>
+      <div>অফিসিয়াল অ্যাডমিন প্যানেল — ফাউন্ডেশনের গোপনীয়তা ও নিরাপত্তা নীতিমালা অনুসরণ করে পরিচালিত</div>
+      <div class="admin-footer-links">
+        <a href="https://banshhatafoundation.blogspot.com" target="_blank" rel="noopener noreferrer">অফিসিয়াল ওয়েবসাইট ↗</a>
+        <span>•</span>
+        <a href="https://banshhatafoundation.blogspot.com/p/privacy-policy.html" target="_blank" rel="noopener noreferrer">গোপনীয়তা নীতিমালা ↗</a>
+      </div>
+    </footer>
   </main>
 
   <!-- MOBILE BOTTOM NAV & MORE DRAWER -->
@@ -892,6 +1001,20 @@
     </div>
   </div>
 
+  <!-- LOGIN WELCOME & SECURITY POPUP -->
+  <div id="loginWelcomeBackdrop" class="welcome-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeUserHeading">
+    <div class="welcome-card">
+      <button type="button" class="welcome-close" id="loginWelcomeCloseBtn" aria-label="বন্ধ করুন">×</button>
+      <div class="welcome-shield" id="welcomeShieldIcon"></div>
+      <div class="welcome-title" id="welcomeUserHeading">স্বাগতম</div>
+      <div class="welcome-role-pill" id="welcomeRolePill"></div>
+      <div class="welcome-warn-box">
+        <strong>সতর্কবার্তা:</strong> আপনার লগইন পাসওয়ার্ড বা পিন কখনোই কারো সাথে শেয়ার করবেন না। এটি শেয়ার করা গুরুতর নীতিমালা লঙ্ঘন ও অপরাধ, যার বিরুদ্ধে সাংগঠনিক ও আইনি ব্যবস্থা গ্রহণ করা হতে পারে।
+      </div>
+      <div class="welcome-progress-track"><div class="welcome-progress-bar" id="welcomeProgressBar"></div></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
   <div id="globalLoader" class="loader-overlay hidden">
     <div class="spinner"></div>
@@ -901,6 +1024,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzt4jHaEnTm_QjSvJ1hM0yi6VwApQpB1qFLVDO1PaPKRqg-JxtInSy1tkClgsGmtsVh/exec";
     const SESSION_KEY = "bf_admin_session_v2";
+    const DEFAULT_SITE_URL = "https://banshhatafoundation.blogspot.com";
 
     const DEFAULT_CATEGORIES = [
       "Member Contribution", "General Donation", "Zakat / Sadaqah",
@@ -923,6 +1047,7 @@
       charts: { bar: null, donut: null },
       step1Pending: null,
       meta: {
+        siteUrl: DEFAULT_SITE_URL,
         categories: DEFAULT_CATEGORIES,
         members: [],
         donors: [],
@@ -941,6 +1066,8 @@
     const BF_ICONS = {
       dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
       members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      volunteer: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
+      award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
       user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
       transactions: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
       committee: '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
@@ -990,6 +1117,8 @@
     function initStaticIcons() {
       const iBtn = $("inboxBtn");
       if (iBtn) iBtn.innerHTML = `${icon("mail", 15)}<span class="hide-sm">বার্তা</span><span class="notif-badge hidden" id="headerUnreadBadge">0</span>`;
+      const pTop = $("pushTopBtn");
+      if (pTop) pTop.innerHTML = `${icon("bell", 15)}<span class="hide-sm">নোটিফিকেশন</span>`;
       const rBtn = $("refreshBtn");
       if (rBtn) rBtn.innerHTML = `${icon("refresh", 15)}<span class="hide-sm">রিফ্রেশ</span>`;
       const lOut = $("logoutBtn");
@@ -998,6 +1127,67 @@
       if (lBadge) lBadge.innerHTML = `${icon("lock", 14)} ২-ধাপ নিরাপদ লগইন (SHA-256)`;
       const s2Av = $("step2Avatar");
       if (s2Av && !s2Av.querySelector("img")) s2Av.innerHTML = icon("user", 20);
+      const wShield = $("welcomeShieldIcon");
+      if (wShield) wShield.innerHTML = icon("shield", 26);
+    }
+
+    function getBaseSiteUrl() {
+      let u = String((state.meta && state.meta.siteUrl) || DEFAULT_SITE_URL).trim();
+      if (!u) u = DEFAULT_SITE_URL;
+      if (!/^https?:\/\//i.test(u)) u = "https://" + u.replace(/^\/+/, "");
+      return u.replace(/\/+$/, "");
+    }
+
+    function normalizeFullUrl(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^https?:\/\//i.test(s)) return s;
+      const base = getBaseSiteUrl();
+      if (s.startsWith("/")) return base + s;
+      if (/^[a-z0-9\-]+\.[a-z]{2,}/i.test(s)) return "https://" + s;
+      return base + "/" + s.replace(/^\/+/, "");
+    }
+
+    let _welcomeTimer = null;
+    function hideLoginWelcomePopup() {
+      if (_welcomeTimer) { clearTimeout(_welcomeTimer); _welcomeTimer = null; }
+      const bd = $("loginWelcomeBackdrop");
+      if (!bd) return;
+      bd.classList.remove("show");
+      setTimeout(() => {
+        if (!bd.classList.contains("show")) bd.classList.add("hidden");
+      }, 240);
+    }
+
+    function showLoginWelcomePopup(user) {
+      const bd = $("loginWelcomeBackdrop");
+      if (!bd || !user) return;
+      if (_welcomeTimer) { clearTimeout(_welcomeTimer); _welcomeTimer = null; }
+
+      const headingEl = $("welcomeUserHeading");
+      const roleEl = $("welcomeRolePill");
+      const barEl = $("welcomeProgressBar");
+      if (headingEl) headingEl.textContent = `স্বাগতম, ${user.fullName || "ইউজার"}`;
+      if (roleEl) roleEl.innerHTML = `${icon("shield", 13)} ${esc(user.role || "")}`;
+
+      if (barEl) {
+        barEl.style.transition = "none";
+        barEl.style.transform = "scaleX(1)";
+      }
+      bd.classList.remove("hidden");
+      void bd.offsetWidth;
+      bd.classList.add("show");
+
+      requestAnimationFrame(() => {
+        if (barEl) {
+          barEl.style.transition = "transform 4.8s linear";
+          barEl.style.transform = "scaleX(0)";
+        }
+      });
+      _welcomeTimer = setTimeout(hideLoginWelcomePopup, 4800);
+    }
+    if ($("loginWelcomeCloseBtn")) {
+      $("loginWelcomeCloseBtn").addEventListener("click", hideLoginWelcomePopup);
     }
 
     function esc(s) {
@@ -1151,6 +1341,8 @@
       const canSee = isPrivilegedInboxRole();
       const inboxBtn = $("inboxBtn");
       if (inboxBtn) inboxBtn.classList.toggle("hidden", !canSee);
+      const pushTopBtn = $("pushTopBtn");
+      if (pushTopBtn) pushTopBtn.classList.toggle("hidden", !canSee);
       const badge = $("headerUnreadBadge");
       const label = n > 99 ? "99+" : String(n);
       if (badge) {
@@ -1199,6 +1391,7 @@
       if (state.activeTab === "settings" || state.activeTab === "profile") return false;
       if (!$("modalBackdrop").classList.contains("hidden")) return false;
       if (!$("bfConfirmOverlay").classList.contains("hidden")) return false;
+      if (!$("loginWelcomeBackdrop").classList.contains("hidden")) return false;
       if (!$("moreDrawerBackdrop").classList.contains("hidden")) return false;
       const active = document.activeElement;
       if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return false;
@@ -1222,6 +1415,7 @@
     function forceLogout(msg) {
       stopAutoRefresh();
       destroyDashCharts();
+      hideLoginWelcomePopup();
       sessionStorage.removeItem(SESSION_KEY);
       state.session = null;
       state.step1Pending = null;
@@ -1234,6 +1428,7 @@
       $("appSection").classList.add("hidden");
       $("inboxBtn").classList.remove("active");
       $("inboxBtn").classList.add("hidden");
+      if ($("pushTopBtn")) $("pushTopBtn").classList.add("hidden");
       $("refreshBtn").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       $("loginSection").classList.remove("hidden");
@@ -1305,6 +1500,7 @@
     async function refreshMeta() {
       try {
         const res = await apiPost({ action: "get_admin_meta" });
+        if (res.org && res.org.website) state.meta.siteUrl = String(res.org.website).trim();
         state.meta.categories = res.categories || DEFAULT_CATEGORIES;
         state.meta.members = res.members || [];
         if (Array.isArray(res.donors)) state.meta.donors = res.donors;
@@ -1425,7 +1621,7 @@
         $("step2Form").reset();
         $("step1Form").reset();
         await enterApp();
-        showToast("স্বাগতম, " + res.user.fullName);
+        showLoginWelcomePopup(res.user);
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -1455,11 +1651,21 @@
         { id: "members", label: `${icon("members", 15)} সদস্য` },
         { id: "transactions", label: `${icon("transactions", 15)} লেনদেন` },
         { id: "committee", label: `${icon("committee", 15)} কমিটি` },
+        { id: "volunteers", label: `${icon("volunteer", 15)} স্বেচ্ছাসেবক` },
         { id: "donors", label: `${icon("donors", 15)} দাতা` },
         { id: "distributions", label: `${icon("distributions", 15)} বিতরণ ও গ্রহীতা` },
         { id: "projects", label: `${icon("projects", 15)} প্রজেক্ট` }
       ];
       if (role === "Viewer") return baseTabs;
+      if (role === "Volunteer") {
+        return [
+          { id: "dashboard", label: `${icon("dashboard", 15)} ড্যাশবোর্ড` },
+          { id: "volunteers", label: `${icon("volunteer", 15)} স্বেচ্ছাসেবক` },
+          { id: "distributions", label: `${icon("distributions", 15)} বিতরণ ও গ্রহীতা` },
+          { id: "projects", label: `${icon("projects", 15)} প্রজেক্ট` },
+          { id: "profile", label: `${icon("key", 15)} প্রোফাইল ও পিন` }
+        ];
+      }
       if (role === "Owner") {
         return baseTabs.concat([
           { id: "settings", label: `${icon("settings", 15)} সেটিংস` },
@@ -1503,6 +1709,10 @@
       if (isPrivilegedInboxRole()) switchToTab("messages");
     });
 
+    $("pushTopBtn").addEventListener("click", () => {
+      if (isPrivilegedInboxRole()) openPushNotificationModal(null);
+    });
+
     $("refreshBtn").addEventListener("click", async () => {
       if (!state.session) return;
       const btn = $("refreshBtn");
@@ -1524,6 +1734,7 @@
       members:       { ico: "members", short: "সদস্য" },
       transactions:  { ico: "transactions", short: "লেনদেন" },
       committee:     { ico: "committee", short: "কমিটি" },
+      volunteers:    { ico: "volunteer", short: "স্বেচ্ছাসেবক" },
       donors:        { ico: "donors", short: "দাতা" },
       distributions: { ico: "distributions", short: "বিতরণ" },
       projects:      { ico: "projects", short: "প্রজেক্ট" },
@@ -1608,6 +1819,7 @@
         else if (tab === "members") await renderMembers(temp);
         else if (tab === "transactions") await renderTransactions(temp);
         else if (tab === "committee") await renderCommittee(temp);
+        else if (tab === "volunteers") await renderVolunteers(temp);
         else if (tab === "donors") await renderDonors(temp);
         else if (tab === "distributions") await renderDistributionsHub(temp);
         else if (tab === "projects") await renderProjectsTab(temp);
@@ -1809,12 +2021,15 @@
           </table>`;
 
         const footerLeft = opts.footerLeft || "বাঁশহাটা ফাউন্ডেশন • অ্যাডমিন রিপোর্ট";
+        const footerCenter = opts.footerCenter || "fb.com/banshhatafoundation";
+        const footerLinkUrl = opts.footerLinkUrl || "https://www.facebook.com/banshhatafoundation";
         const makeFooterHtml = (pNum, pTot) => `
           <div class="bfp-foot">
             <div class="bfp-foot-line"></div>
             <div class="bfp-foot-bar">
               <span class="bfp-foot-left">${esc(footerLeft)}</span>
-              <span class="bfp-foot-right">পৃষ্ঠা ${toBnDigits(pNum)} / ${toBnDigits(pTot)}</span>
+              <span class="bfp-foot-center">${esc(footerCenter)}</span>
+              <span class="bfp-foot-right">পৃষ্ঠা ${toBnDigits(pNum)}/${toBnDigits(pTot)}</span>
             </div>
           </div>`;
 
@@ -1854,8 +2069,10 @@
             .bfp-foot { margin-top: auto; padding-top: 14px; width: 100%; }
             .bfp-foot-line { height: 2px; background: #E62429; opacity: 0.9; }
             .bfp-foot-bar { background: #024B37; color: #ffffff; padding: 9px 15px 10px 15px; border-radius: 0 0 6px 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
-            .bfp-foot-left, .bfp-foot-right { display: flex; align-items: center; font-size: 10.5px; line-height: 1.2; color: #ffffff; white-space: nowrap; padding-bottom: 1px; }
-            .bfp-foot-right { font-weight: 700; }
+            .bfp-foot-left, .bfp-foot-center, .bfp-foot-right { display: flex; align-items: center; font-size: 10px; line-height: 1.2; color: #ffffff; white-space: nowrap; padding-bottom: 1px; flex: 1; }
+            .bfp-foot-left { justify-content: flex-start; }
+            .bfp-foot-center { justify-content: center; font-weight: 600; text-decoration: underline; }
+            .bfp-foot-right { justify-content: flex-end; font-weight: 700; }
           </style>
         </head><body><div id="measureBox" style="width:${innerW}px;"></div><div id="pagesRoot"></div></body></html>`);
         doc.close();
@@ -1984,6 +2201,18 @@
           });
           if (p > 0) pdf.addPage("a4", orient);
           pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pdfW, pdfH);
+          const cEl = pageEls[p].querySelector(".bfp-foot-center");
+          if (cEl && typeof pdf.link === "function") {
+            const pRect = pageEls[p].getBoundingClientRect();
+            const cRect = cEl.getBoundingClientRect();
+            if (pRect.width > 0 && cRect.width > 0) {
+              const xMm = ((cRect.left - pRect.left) / pageW) * pdfW;
+              const yMm = ((cRect.top - pRect.top) / pageH) * pdfH;
+              const wMm = (cRect.width / pageW) * pdfW;
+              const hMm = (cRect.height / pageH) * pdfH;
+              pdf.link(xMm, yMm, wMm, hMm, { url: footerLinkUrl });
+            }
+          }
         }
 
         pdf.save(opts.filename || ("Banshhata_Report_" + new Date().toISOString().slice(0, 10) + ".pdf"));
@@ -2932,14 +3161,17 @@
       } catch (err) { showToast(err.message, true); }
     };
 
-    /* 4. Committee (Member Dropdown + Editable Designation) */
+    /* 4. Committee (Member Dropdown + Editable Designation + Branded PDF) */
     async function renderCommittee(el) {
       const canEdit = ["Owner", "Admin"].includes(state.session.user.role);
       const data = await apiGet("committee");
       state.cache.committee = data.list || [];
       el.innerHTML = `
         <div class="card">
-          <div class="card-head"><h3>কার্যনির্বাহী কমিটি (৭ সদস্য)</h3></div>
+          <div class="card-head">
+            <h3>কার্যনির্বাহী কমিটি (${toBnDigits(state.cache.committee.length)} সদস্য)</h3>
+            <button class="btn btn-outline btn-sm" id="commPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+          </div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>ক্রম</th><th>পদবী</th><th>সদস্য আইডি</th><th>নাম (অটো)</th><th>মেয়াদ</th><th>স্ট্যাটাস</th>${canEdit ? "<th>অ্যাকশন</th>" : ""}</tr></thead>
@@ -2958,6 +3190,48 @@
             </table>
           </div>
         </div>`;
+
+      el.querySelector("#commPdfBtn").addEventListener("click", function() {
+        const list = state.cache.committee || [];
+        if (!list.length) return showToast("ডাউনলোড করার মতো কোনো কমিটির তথ্য নেই", true);
+        const actCnt = list.filter(c => String(c.status || "Active").toLowerCase() === "active").length;
+        const filledCnt = list.filter(c => Boolean(c.memberId)).length;
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — কার্যনির্বাহী কমিটি",
+          filterText: "সকল সাংগঠনিক পদবী",
+          kpis: [
+            { label: "মোট পদ", valueHtml: `${toBnDigits(list.length)} টি`, color: "#0f172a" },
+            { label: "নিযুক্ত সদস্য", valueHtml: `${toBnDigits(filledCnt)} জন`, color: "#037053", bg: "rgba(236,253,245,0.88)" },
+            { label: "সক্রিয় পদ", valueHtml: `${toBnDigits(actCnt)} টি`, color: "#024B37", bg: "rgba(230,242,238,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:8%;text-align:center;">ক্রম</th>
+                <th style="width:24%;text-align:left;">পদবী</th>
+                <th style="width:12%;text-align:center;">সদস্য আইডি</th>
+                <th style="width:22%;text-align:left;">নাম</th>
+                <th style="width:14%;text-align:center;">মেয়াদ</th>
+                <th style="width:20%;text-align:left;">দায়িত্ব / স্ট্যাটাস</th>
+              </tr>
+            </thead>`,
+          rowHtmls: list.map(c => {
+            const stCol = String(c.status || "Active") === "Active" ? "#037053" : "#E62429";
+            return `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${toBnDigits(c.positionOrder)}</td>
+                <td><strong>${esc(c.designation)}</strong></td>
+                <td style="text-align:center;white-space:nowrap;">${esc(c.memberId || "-")}</td>
+                <td><strong>${esc(c.memberName || "-")}</strong></td>
+                <td style="text-align:center;">${esc(c.term || "-")}</td>
+                <td>${c.roleDescription ? `${esc(c.roleDescription)}<br>` : ""}<span style="font-weight:700;color:${stCol};">${esc(c.status || "Active")}</span></td>
+              </tr>`;
+          }),
+          filename: "Banshhata_Committee_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
     }
     window.editCommitteeModal = (pos) => {
       const c = state.cache.committee.find(x => x.positionOrder === pos);
@@ -2990,6 +3264,439 @@
       });
     };
 
+    /* 4B. Volunteers (স্বেচ্ছাসেবক — Strict Role Permissions, Promote to Member, PDF Export) */
+    async function renderVolunteers(el) {
+      const role = state.session.user.role;
+      const isManager = ["Owner", "Admin"].includes(role);
+      const canDelete = (role === "Owner");
+
+      const res = isManager
+        ? await apiPost({ action: "getVolunteers" })
+        : await apiGet("volunteers");
+      const allVols = (res.list || []).slice();
+      state.cache.volunteers = allVols;
+      if (Array.isArray(res.committeeDesignations) && res.committeeDesignations.length) {
+        state.cache.committeeDesignations = res.committeeDesignations;
+      }
+
+      const totCnt = res.total != null ? Number(res.total) : allVols.length;
+      const actCnt = allVols.filter(v => String(v.status).toLowerCase() === "active" && !v.convertedMemberId).length;
+      const inactCnt = allVols.filter(v => String(v.status).toLowerCase() === "inactive" && !v.convertedMemberId).length;
+      const promCnt = allVols.filter(v => Boolean(v.convertedMemberId) || String(v.status).toLowerCase() === "promoted").length;
+
+      let filterSt = state.volFilter || "ALL";
+      let query = "";
+      let currentFiltered = allVols.slice();
+
+      function isPromotedVol(v) {
+        return Boolean(v.convertedMemberId) || String(v.status || "").toLowerCase() === "promoted";
+      }
+
+      el.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-box"><small>মোট স্বেচ্ছাসেবক</small><strong>${toBnDigits(totCnt)} জন</strong></div>
+          <div class="stat-box"><small>সক্রিয়</small><strong style="color:var(--success-fg);">${toBnDigits(actCnt)} জন</strong></div>
+          <div class="stat-box"><small>নিষ্ক্রিয়</small><strong style="color:var(--warn-fg);">${toBnDigits(inactCnt)} জন</strong></div>
+          <div class="stat-box"><small>সদস্যপদে উন্নীত</small><strong style="color:var(--primary);">${toBnDigits(promCnt)} জন</strong></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>${icon("volunteer", 18)} স্বেচ্ছাসেবক তালিকা (<span id="volFilteredCount">${toBnDigits(allVols.length)}</span>)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="volPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+              ${isManager ? `<button class="btn btn-primary btn-sm" id="addVolunteerBtn" type="button">${icon("plus", 14)} নতুন স্বেচ্ছাসেবক</button>` : ""}
+            </div>
+          </div>
+          <div class="sub-tabs" id="volFilterTabs"></div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <input id="volSearchInput" type="search" placeholder="আইডি (VOL-001), নাম, পিতার নাম, এলাকা বা দায়িত্ব খুঁজুন..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ক্রমিক</th>
+                  <th>আইডি</th>
+                  <th>নাম${isManager ? " ও পিতার নাম" : ""}</th>
+                  ${isManager ? "<th>বয়স</th>" : ""}
+                  <th>${isManager ? "মোবাইল ও ঠিকানা" : "এলাকা / গ্রাম"}</th>
+                  <th>দায়িত্ব / এলাকা</th>
+                  <th>যোগদান</th>
+                  <th>স্ট্যাটাস</th>
+                  ${isManager ? "<th>অ্যাকশন</th>" : ""}
+                </tr>
+              </thead>
+              <tbody id="volTbody"></tbody>
+            </table>
+          </div>
+        </div>`;
+
+      const tabsEl = el.querySelector("#volFilterTabs");
+      const tbody = el.querySelector("#volTbody");
+      const countEl = el.querySelector("#volFilteredCount");
+      const searchEl = el.querySelector("#volSearchInput");
+
+      function renderTable() {
+        if (tabsEl) {
+          const tabDefs = [
+            ["ALL", `সকল (${toBnDigits(allVols.length)})`],
+            ["Active", `সক্রিয় (${toBnDigits(actCnt)})`],
+            ...(isManager ? [["Inactive", `নিষ্ক্রিয় (${toBnDigits(inactCnt)})`]] : []),
+            ["Promoted", `সদস্যপদে উন্নীত (${toBnDigits(promCnt)})`]
+          ];
+          tabsEl.innerHTML = tabDefs.map(([k, lbl]) =>
+            `<button type="button" class="sub-tab ${filterSt === k ? "active" : ""}" data-st="${k}">${lbl}</button>`
+          ).join("");
+          tabsEl.querySelectorAll("[data-st]").forEach(b => {
+            b.addEventListener("click", () => {
+              filterSt = b.dataset.st;
+              state.volFilter = filterSt;
+              renderTable();
+            });
+          });
+        }
+
+        const q = query.trim().toLowerCase();
+        currentFiltered = allVols.filter(v => {
+          const prom = isPromotedVol(v);
+          const normSt = prom ? "Promoted" : (String(v.status).toLowerCase() === "inactive" ? "Inactive" : "Active");
+          if (filterSt !== "ALL" && normSt !== filterSt) return false;
+          if (q) {
+            const hay = `${v.volunteerId} ${v.name} ${v.fatherName || ""} ${v.mobile || ""} ${v.address || ""} ${v.roleOrArea || ""} ${v.convertedMemberId || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        countEl.textContent = toBnDigits(currentFiltered.length);
+        const colSpan = isManager ? 9 : 7;
+
+        tbody.innerHTML = currentFiltered.length ? currentFiltered.map((v, idx) => {
+          const prom = isPromotedVol(v);
+          const isInact = !prom && String(v.status || "").toLowerCase() === "inactive";
+          const ageNum = Number(v.age);
+          const ageHtml = (!isNaN(ageNum) && ageNum > 0)
+            ? `${toBnDigits(ageNum)} বছর${ageNum < 18 ? `<br><span class="badge badge-warn" style="font-size:10.5px;">&lt;১৮</span>` : ""}`
+            : "-";
+          const stBadgeHtml = prom
+            ? `<span class="badge badge-green">সদস্যপদে উন্নীত</span>${v.convertedMemberId ? `<br><small style="color:var(--primary);font-weight:700;">${esc(v.convertedMemberId)}</small>` : ""}`
+            : (isInact
+              ? `<span class="badge badge-warn">নিষ্ক্রিয় (Inactive)</span>`
+              : `<span class="badge badge-green">সক্রিয় (Active)</span>`);
+
+          return `
+            <tr>
+              <td><strong>${toBnDigits(idx + 1)}</strong></td>
+              <td><strong>${esc(v.volunteerId)}</strong></td>
+              <td>
+                <strong>${esc(v.name)}</strong>
+                ${isManager && v.fatherName ? `<br><small style="color:var(--text-muted)">পিতা: ${esc(v.fatherName)}</small>` : ""}
+              </td>
+              ${isManager ? `<td style="white-space:nowrap;">${ageHtml}</td>` : ""}
+              <td>
+                ${isManager && v.mobile ? `${icon("phone", 12)} <strong>${esc(v.mobile)}</strong><br>` : ""}
+                <small style="color:var(--text-muted)">${esc(v.address || "-")}</small>
+              </td>
+              <td>${esc(v.roleOrArea || "-")}${isManager && v.notes ? `<br><small style="color:var(--text-muted)">${esc(v.notes)}</small>` : ""}</td>
+              <td style="white-space:nowrap;">${esc(v.joinDate || "-")}</td>
+              <td>${stBadgeHtml}</td>
+              ${isManager ? `<td style="white-space:nowrap;">
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                  ${!prom ? `<button type="button" class="btn btn-outline btn-sm vol-toggle-btn" data-id="${esc(v.volunteerId)}">${isInact ? "সক্রিয় করুন" : "নিষ্ক্রিয় করুন"}</button>` : ""}
+                  <button type="button" class="btn btn-outline btn-sm vol-edit-btn" data-id="${esc(v.volunteerId)}">এডিট</button>
+                  ${!prom ? `<button type="button" class="btn btn-primary btn-sm vol-promote-btn" data-id="${esc(v.volunteerId)}">${icon("award", 13)} সদস্যপদে উন্নীত করুন</button>` : ""}
+                  ${canDelete ? `<button type="button" class="btn btn-danger btn-sm vol-del-btn" data-id="${esc(v.volunteerId)}">মুছুন</button>` : ""}
+                </div>
+              </td>` : ""}
+            </tr>`;
+        }).join("") : `<tr><td colspan="${colSpan}" style="text-align:center;color:var(--text-muted);padding:22px;">কোনো স্বেচ্ছাসেবক পাওয়া যায়নি।</td></tr>`;
+
+        if (isManager) {
+          tbody.querySelectorAll(".vol-toggle-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const v = allVols.find(x => x.volunteerId === btn.dataset.id);
+              if (!v || isPromotedVol(v)) return;
+              const nextStatus = String(v.status).toLowerCase() === "inactive" ? "Active" : "Inactive";
+              btn.disabled = true;
+              try {
+                await apiPost({ action: "updateVolunteer", volunteerId: v.volunteerId, data: { status: nextStatus } });
+                showToast(`${v.name}-এর স্ট্যাটাস ${nextStatus === "Active" ? "সক্রিয়" : "নিষ্ক্রিয়"} করা হয়েছে।`);
+                await loadTab("volunteers");
+              } catch (err) {
+                btn.disabled = false;
+                showToast(err.message || "স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে", true);
+              }
+            });
+          });
+
+          tbody.querySelectorAll(".vol-edit-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const v = allVols.find(x => x.volunteerId === btn.dataset.id);
+              if (v) openVolunteerModal(v);
+            });
+          });
+
+          tbody.querySelectorAll(".vol-promote-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const v = allVols.find(x => x.volunteerId === btn.dataset.id);
+              if (v && !isPromotedVol(v)) openPromoteVolunteerModal(v);
+            });
+          });
+
+          if (canDelete) {
+            tbody.querySelectorAll(".vol-del-btn").forEach(btn => {
+              btn.addEventListener("click", async () => {
+                const v = allVols.find(x => x.volunteerId === btn.dataset.id);
+                if (!v) return;
+                const ok = await bfConfirm({
+                  title: "স্বেচ্ছাসেবক মুছে ফেলার নিশ্চিতকরণ",
+                  message: `${v.volunteerId} (${v.name})-কে স্থায়ীভাবে মুছে ফেলতে চান?`,
+                  confirmText: "হ্যাঁ, মুছুন",
+                  cancelText: "বাতিল",
+                  danger: true
+                });
+                if (!ok) return;
+                try {
+                  const dRes = await apiPost({ action: "deleteVolunteer", volunteerId: v.volunteerId });
+                  showToast((dRes && dRes.message) || "স্বেচ্ছাসেবক স্থায়ীভাবে মুছে ফেলা হয়েছে।");
+                  await loadTab("volunteers");
+                } catch (err) {
+                  showToast(err.message || "মুছে ফেলা ব্যর্থ হয়েছে", true);
+                }
+              });
+            });
+          }
+        }
+      }
+
+      renderTable();
+      searchEl.addEventListener("input", () => {
+        query = searchEl.value || "";
+        renderTable();
+      });
+
+      if (isManager) {
+        el.querySelector("#addVolunteerBtn").addEventListener("click", () => openVolunteerModal(null));
+      }
+
+      el.querySelector("#volPdfBtn").addEventListener("click", function() {
+        if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো স্বেচ্ছাসেবক নেই", true);
+        const stLabel = filterSt === "ALL" ? "সকল স্ট্যাটাস" : (filterSt === "Promoted" ? "সদস্যপদে উন্নীত" : (filterSt === "Inactive" ? "নিষ্ক্রিয়" : "সক্রিয়"));
+        const actF = currentFiltered.filter(v => !isPromotedVol(v) && String(v.status).toLowerCase() !== "inactive").length;
+        const inactF = currentFiltered.filter(v => !isPromotedVol(v) && String(v.status).toLowerCase() === "inactive").length;
+        const promF = currentFiltered.filter(isPromotedVol).length;
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — স্বেচ্ছাসেবক তালিকা",
+          filterText: query ? `${stLabel} • খুঁজুন: ${query}` : stLabel,
+          kpis: [
+            { label: "প্রদর্শিত স্বেচ্ছাসেবক", valueHtml: `${toBnDigits(currentFiltered.length)} জন`, color: "#0f172a" },
+            { label: "সক্রিয়", valueHtml: `${toBnDigits(actF)} জন`, color: "#037053", bg: "rgba(236,253,245,0.88)" },
+            { label: "নিষ্ক্রিয়", valueHtml: `${toBnDigits(inactF)} জন`, color: "#a15c00", bg: "rgba(255,246,229,0.88)" },
+            { label: "সদস্যপদে উন্নীত", valueHtml: `${toBnDigits(promF)} জন`, color: "#024B37", bg: "rgba(230,242,238,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:7%;text-align:center;">ক্রমিক</th>
+                <th style="width:11%;text-align:center;">আইডি</th>
+                <th style="width:24%;text-align:left;">নাম${isManager ? " ও পিতার নাম" : ""}</th>
+                <th style="width:22%;text-align:left;">${isManager ? "মোবাইল ও ঠিকানা" : "এলাকা / গ্রাম"}</th>
+                <th style="width:16%;text-align:left;">দায়িত্ব / এলাকা</th>
+                <th style="width:10%;text-align:center;">যোগদান</th>
+                <th style="width:10%;text-align:center;">স্ট্যাটাস</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFiltered.map((v, idx) => {
+            const prom = isPromotedVol(v);
+            const isInact = !prom && String(v.status || "").toLowerCase() === "inactive";
+            const stCol = prom ? "#024B37" : (isInact ? "#a15c00" : "#037053");
+            const stTxt = prom ? `উন্নীত (${esc(v.convertedMemberId || "BF")})` : (isInact ? "নিষ্ক্রিয়" : "সক্রিয়");
+            const addrMobile = isManager && v.mobile
+              ? `<strong>${esc(v.mobile)}</strong>${v.address ? `<br><span style="font-size:9px;color:#64748b;">${esc(v.address)}</span>` : ""}`
+              : `${esc(v.address || "-")}`;
+            return `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+                <td style="text-align:center;font-weight:700;white-space:nowrap;">${esc(v.volunteerId)}</td>
+                <td><strong>${esc(v.name)}</strong>${isManager && v.fatherName ? `<br><span style="font-size:9px;color:#64748b;">পিতা: ${esc(v.fatherName)}</span>` : ""}</td>
+                <td>${addrMobile}</td>
+                <td>${esc(v.roleOrArea || "-")}</td>
+                <td style="text-align:center;white-space:nowrap;">${esc(v.joinDate || "-")}</td>
+                <td style="text-align:center;font-weight:700;color:${stCol};">${stTxt}</td>
+              </tr>`;
+          }),
+          filename: "Banshhata_Volunteers_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
+    }
+
+    window.openVolunteerModal = function(existing) {
+      const isEdit = !!existing;
+      const isProm = Boolean(existing && (existing.convertedMemberId || String(existing.status).toLowerCase() === "promoted"));
+      openModal(isEdit ? `স্বেচ্ছাসেবক তথ্য আপডেট (${existing.volunteerId})` : "নতুন স্বেচ্ছাসেবক যোগ করুন", `
+        <form id="volunteerForm">
+          <div class="grid-2">
+            ${isEdit ? `<div class="form-group"><label>স্বেচ্ছাসেবক আইডি</label><input name="volunteerId" value="${esc(existing.volunteerId)}" readonly /></div>` : `<input type="hidden" name="volunteerId" value="AUTO" />`}
+            <div class="form-group"><label>নাম *</label><input name="name" value="${esc(existing?.name || "")}" required placeholder="পূর্ণ নাম লিখুন" /></div>
+            <div class="form-group"><label>পিতার নাম</label><input name="fatherName" value="${esc(existing?.fatherName || "")}" placeholder="পিতার নাম" /></div>
+            <div class="form-group"><label>মোবাইল নম্বর (Private)</label><input name="mobile" value="${esc(existing?.mobile || "")}" placeholder="01XXXXXXXXX" /></div>
+            <div class="form-group"><label>বয়স (বছর)</label><input name="age" type="number" min="10" max="100" value="${esc(existing?.age || "")}" placeholder="যেমন: 17 বা 20" /></div>
+            <div class="form-group"><label>ঠিকানা (গ্রাম / পাড়া)</label><input name="address" value="${esc(existing?.address || "")}" placeholder="যেমন: বাঁশহাটা উত্তর পাড়া" /></div>
+            <div class="form-group"><label>দায়িত্ব / এলাকা</label><input name="roleOrArea" value="${esc(existing?.roleOrArea || "")}" placeholder="যেমন: মাঠপর্যায়ের সমন্বয়" /></div>
+            <div class="form-group"><label>যোগদানের তারিখ</label><input name="joinDate" type="date" value="${esc(existing?.joinDate || new Date().toISOString().slice(0, 10))}" /></div>
+            <div class="form-group"><label>স্ট্যাটাস</label>
+              ${isProm
+                ? `<input value="সদস্যপদে উন্নীত (${esc(existing.convertedMemberId || "Promoted")})" readonly />`
+                : `<select name="status">
+                    <option value="Active" ${(existing?.status || "Active") === "Active" ? "selected" : ""}>সক্রিয় (Active)</option>
+                    <option value="Inactive" ${existing?.status === "Inactive" ? "selected" : ""}>নিষ্ক্রিয় (Inactive)</option>
+                  </select>`}
+            </div>
+          </div>
+          <div class="form-group"><label>নোট / মন্তব্য (Private)</label><input name="notes" value="${esc(existing?.notes || "")}" placeholder="ঐচ্ছিক মন্তব্য" /></div>
+          <button class="btn btn-primary btn-block" type="submit" id="volFormSubmitBtn">${isEdit ? "আপডেট করুন" : "স্বেচ্ছাসেবক সংরক্ষণ করুন"}</button>
+        </form>`);
+
+      $("volunteerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        const btn = $("volFormSubmitBtn");
+        btn.disabled = true;
+        try {
+          if (isEdit) {
+            const res = await apiPost({ action: "updateVolunteer", volunteerId: existing.volunteerId, data: fd });
+            showToast((res && res.message) || "স্বেচ্ছাসেবকের তথ্য আপডেট হয়েছে");
+          } else {
+            const res = await apiPost({ action: "addVolunteer", data: fd });
+            showToast((res && res.message) || "নতুন স্বেচ্ছাসেবক যোগ হয়েছে");
+          }
+          closeModal();
+          await loadTab("volunteers");
+        } catch (err) {
+          showToast(err.message || "সংরক্ষণ ব্যর্থ হয়েছে", true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    };
+
+    window.openPromoteVolunteerModal = function(v) {
+      if (!v) return;
+      const ageNum = Number(v.age);
+      const isUnder18 = !isNaN(ageNum) && ageNum > 0 && ageNum < 18;
+      const desigs = (state.cache.committeeDesignations && state.cache.committeeDesignations.length)
+        ? state.cache.committeeDesignations
+        : ["সভাপতি", "সহ-সভাপতি", "সাধারণ সম্পাদক", "যুগ্ম সাধারণ সম্পাদক", "কোষাধ্যক্ষ", "সাংগঠনিক ও কার্যক্রম সম্পাদক", "নির্বাহী সদস্য"];
+
+      openModal(`সদস্যপদে উন্নীত করুন — ${v.volunteerId}`, `
+        <div style="padding:12px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); margin-bottom:14px; font-size:13px;">
+          <div><strong>${esc(v.name)}</strong> ${v.fatherName ? `(পিতা: ${esc(v.fatherName)})` : ""}</div>
+          <div style="color:var(--text-muted); margin-top:3px;">
+            আইডি: <strong>${esc(v.volunteerId)}</strong> • বয়স: <strong>${(!isNaN(ageNum) && ageNum > 0) ? toBnDigits(ageNum) + " বছর" : "উল্লেখ নেই"}</strong>
+            ${v.mobile ? ` • মোবাইল: <strong>${esc(v.mobile)}</strong>` : ""}
+          </div>
+          ${v.address ? `<div style="color:var(--text-muted); margin-top:2px;">ঠিকানা: ${esc(v.address)}</div>` : ""}
+        </div>
+
+        ${isUnder18 ? `
+          <div id="volAgeWarningBox" style="padding:11px 13px; border-radius:10px; background:var(--warn-bg); color:var(--warn-fg); border:1px solid currentColor; margin-bottom:14px; font-size:13px; line-height:1.5;">
+            <strong>${icon("alert", 15)} বয়স সংক্রান্ত নীতিমালা সতর্কতা:</strong>
+            ${esc(v.name)}-এর বয়স <strong>${toBnDigits(ageNum)} বছর</strong> (১৮ বছরের কম)। ফাউন্ডেশনের গঠনতন্ত্র অনুযায়ী পূর্ণ সদস্যপদ ১৮ বছর বা তার বেশি বয়সীদের জন্য প্রযোজ্য। বিশেষ বিবেচনায় সদস্যপদে উন্নীত করতে চাইলে নিশ্চিত হয়ে এগিয়ে যান।
+          </div>` : ""}
+
+        <form id="promoteVolunteerForm">
+          <div class="grid-2">
+            <div class="form-group"><label>সদস্য হিসেবে যোগদানের তারিখ *</label><input name="memberJoinDate" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            <div class="form-group"><label>মাসিক নির্ধারিত অনুদান (৳) *</label><input name="monthlyContribution" type="number" min="1" value="100" required /></div>
+            <div class="form-group"><label>সদস্যের ধরন</label>
+              <select name="memberType">
+                <option value="Primary" selected>প্রাথমিক সদস্য (Primary)</option>
+                <option value="Permanent">স্থায়ী সদস্য (Permanent)</option>
+              </select>
+            </div>
+            <div class="form-group"><label>পেশা (ঐচ্ছিক)</label><input name="occupation" placeholder="যেমন: শিক্ষার্থী / ব্যবসায়ী" /></div>
+          </div>
+
+          <div class="form-group" style="margin-top:4px; padding:10px 12px; border:1px dashed var(--border); border-radius:10px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; margin-bottom:0;">
+              <input type="checkbox" id="promAddCommChk" name="addToCommittee" />
+              কার্যনির্বাহী কমিটির দায়িত্বেও যুক্ত করুন (ঐচ্ছিক)
+            </label>
+            <div id="promCommFields" class="hidden" style="margin-top:10px;">
+              <div class="grid-2">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>কমিটির পদবী</label>
+                  <select id="promCommRoleSel" name="committeeRoleSel">
+                    ${desigs.map(d => `<option value="${esc(d)}" ${d === "নির্বাহী সদস্য" ? "selected" : ""}>${esc(d)}</option>`).join("")}
+                    <option value="__CUSTOM__">অন্যান্য (কাস্টম পদবী লিখুন)</option>
+                  </select>
+                  <input id="promCommCustomRole" class="hidden" placeholder="পদবীর নাম লিখুন" style="margin-top:6px;" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>মেয়াদ (ঐচ্ছিক)</label>
+                  <input name="committeeTerm" placeholder="যেমন: 2027-2028" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+            নিশ্চিত করলে <strong>Members</strong> শিটে নতুন <code>BF-XXX</code> আইডি তৈরি হবে এবং স্বেচ্ছাসেবকের রেকর্ড <strong>Promoted</strong> হিসেবে সংরক্ষিত থাকবে।
+          </p>
+          <button class="btn btn-primary btn-block" type="submit" id="promVolSubmitBtn">${icon("award", 15)} সদস্যপদে উন্নীত নিশ্চিত করুন</button>
+        </form>`);
+
+      const commChk = $("promAddCommChk");
+      const commFields = $("promCommFields");
+      const roleSel = $("promCommRoleSel");
+      const customInp = $("promCommCustomRole");
+      commChk.addEventListener("change", () => {
+        commFields.classList.toggle("hidden", !commChk.checked);
+      });
+      roleSel.addEventListener("change", () => {
+        const isCust = roleSel.value === "__CUSTOM__";
+        customInp.classList.toggle("hidden", !isCust);
+        customInp.required = commChk.checked && isCust;
+      });
+
+      $("promoteVolunteerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(e.target).entries());
+        const addToCommittee = commChk.checked;
+        const committeeRole = addToCommittee
+          ? (roleSel.value === "__CUSTOM__" ? customInp.value.trim() : roleSel.value)
+          : "";
+        if (addToCommittee && !committeeRole) {
+          return showToast("কমিটির পদবী লিখুন বা নির্বাচন করুন", true);
+        }
+
+        const btn = $("promVolSubmitBtn");
+        btn.disabled = true;
+        try {
+          const res = await apiPost({
+            action: "promoteVolunteerToMember",
+            volunteerId: v.volunteerId,
+            memberJoinDate: fd.memberJoinDate,
+            monthlyContribution: Number(fd.monthlyContribution || 100),
+            memberType: fd.memberType || "Primary",
+            occupation: (fd.occupation || "").trim(),
+            addToCommittee,
+            committeeRole,
+            committeeTerm: (fd.committeeTerm || "").trim()
+          });
+          showToast(res.message || `সদস্যপদে উন্নীত সম্পন্ন: ${res.memberId || ""}`);
+          closeModal();
+          await Promise.all([refreshMeta(), loadTab("volunteers")]);
+        } catch (err) {
+          showToast(err.message || "সদস্যপদে উন্নীত ব্যর্থ হয়েছে", true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    };
+
     /* 5. Donors (Transactions Single-Source-of-Truth + Record Donation + Profile) */
     async function renderDonors(el) {
       const role = state.session.user.role;
@@ -3015,10 +3722,11 @@
         <div class="card">
           <div class="card-head">
             <h3>দাতা তালিকা (<span id="donorFilteredCount">${state.cache.donors.length}</span>)</h3>
-            ${canEdit ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" id="addDonationTopBtn" type="button">${icon("plus", 14)} অনুদান যুক্ত করুন</button>
-              <button class="btn btn-outline btn-sm" id="addDonorBtn" type="button">+ নতুন দাতা</button>
-            </div>` : ""}
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="donorPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+              ${canEdit ? `<button class="btn btn-primary btn-sm" id="addDonationTopBtn" type="button">${icon("plus", 14)} অনুদান যুক্ত করুন</button>
+              <button class="btn btn-outline btn-sm" id="addDonorBtn" type="button">+ নতুন দাতা</button>` : ""}
+            </div>
           </div>
           <div class="form-group" style="margin-bottom:12px;">
             <input id="donorSearchInput" type="search" placeholder="আইডি, দাতার নাম, মোবাইল বা ঠিকানা খুঁজুন..." />
@@ -3034,6 +3742,7 @@
       const tbody = el.querySelector("#donorsTbody");
       const countEl = el.querySelector("#donorFilteredCount");
       const searchInp = el.querySelector("#donorSearchInput");
+      let currentFiltered = state.cache.donors.slice();
 
       function drawDonors() {
         const q = (searchInp.value || "").trim().toLowerCase();
@@ -3041,6 +3750,7 @@
           if (!q) return true;
           return `${d.donorId} ${d.name} ${d.phone || ""} ${d.address || ""} ${d.type || ""}`.toLowerCase().includes(q);
         });
+        currentFiltered = filtered;
         countEl.textContent = filtered.length;
         tbody.innerHTML = filtered.length ? filtered.map(d => `
           <tr>
@@ -3063,6 +3773,47 @@
       }
       drawDonors();
       searchInp.addEventListener("input", drawDonors);
+
+      el.querySelector("#donorPdfBtn").addEventListener("click", function() {
+        if (!currentFiltered.length) return showToast("ডাউনলোড করার মতো কোনো দাতা নেই", true);
+        const fTotal = currentFiltered.reduce((s, d) => s + Number(d.totalDonated || 0), 0);
+        const fCount = currentFiltered.reduce((s, d) => s + Number(d.donationCount || 0), 0);
+        const qVal = (searchInp.value || "").trim();
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — দাতা তালিকা ও অনুদান সারসংক্ষেপ",
+          filterText: qVal ? `অনুসন্ধান: ${qVal}` : "সকল দাতা",
+          kpis: [
+            { label: "প্রদর্শিত দাতা", valueHtml: `${toBnDigits(currentFiltered.length)} জন`, color: "#0f172a" },
+            { label: "মোট সংগৃহীত অনুদান", valueHtml: esc(fmtMoney(fTotal)), color: "#037053", bg: "rgba(236,253,245,0.88)" },
+            { label: "মোট অনুদান এন্ট্রি", valueHtml: `${toBnDigits(fCount)} টি`, color: "#024B37", bg: "rgba(230,242,238,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:7%;text-align:center;">ক্রমিক</th>
+                <th style="width:11%;text-align:center;">আইডি</th>
+                <th style="width:28%;text-align:left;">নাম${canEdit ? " ও যোগাযোগ" : ""}</th>
+                <th style="width:12%;text-align:center;">ধরন</th>
+                <th style="width:16%;text-align:right;">মোট অনুদান</th>
+                <th style="width:13%;text-align:center;">সর্বশেষ দান</th>
+                <th style="width:13%;text-align:center;">প্রদর্শন</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFiltered.map((d, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+              <td style="text-align:center;font-weight:700;white-space:nowrap;">${esc(d.donorId)}</td>
+              <td><strong>${esc(d.name)}</strong>${canEdit && d.phone ? `<br><span style="font-size:9px;color:#475569;">${esc(d.phone)}${d.address ? " • " + esc(d.address) : ""}</span>` : ""}</td>
+              <td style="text-align:center;">${esc(d.type || "-")}</td>
+              <td style="text-align:right;"><strong>${esc(fmtMoney(d.totalDonated))}</strong><br><span style="font-size:9px;color:#64748b;">${toBnDigits(d.donationCount || 0)} বার</span></td>
+              <td style="text-align:center;white-space:nowrap;">${esc(d.lastDonationDate || "-")}</td>
+              <td style="text-align:center;">${esc(d.showPublicly || "নাম প্রকাশ করুন")}</td>
+            </tr>`),
+          filename: "Banshhata_Donors_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
 
       if (canEdit) {
         el.querySelector("#addDonorBtn").addEventListener("click", () => openDonorModal(null));
@@ -3271,8 +4022,33 @@
 
     async function renderDraftsSub(el) {
       const role = state.session.user.role;
+      const curUser = state.session.user || {};
       const canConfirm = (role === "Owner" || role === "Admin");
-      const canAddDraft = ["Owner", "Admin", "User"].includes(role);
+      const isVolRole = (role === "Volunteer");
+      const canAddDraft = ["Owner", "Admin", "User", "Volunteer"].includes(role);
+      const showActionCol = canConfirm || isVolRole;
+
+      function isOwnDraftRow(d) {
+        if (typeof d.isOwn === "boolean" && d.isOwn) return true;
+        const sid = String(d.suggestedById || "").trim().toLowerCase();
+        if (!sid) return false;
+        if (curUser.userId && sid === String(curUser.userId).toLowerCase()) return true;
+        if (curUser.volunteerId && sid === String(curUser.volunteerId).toLowerCase()) return true;
+        return false;
+      }
+
+      function canEditDraftRow(d) {
+        const stRaw = String(d.status || "").trim();
+        const isConf = (stRaw === "নিশ্চিত (Confirmed)" || stRaw.toLowerCase() === "final");
+        if (isConf) return false;
+        if (canConfirm) return true;
+        if (isVolRole) {
+          const isDraftSt = (stRaw === "খসড়া (Draft)" || stRaw.toLowerCase() === "draft");
+          return isDraftSt && isOwnDraftRow(d);
+        }
+        return false;
+      }
+
       const [res, projRes] = await Promise.all([
         apiPost({ action: "get_distribution_drafts" }),
         apiPost({ action: "get_projects" }).catch(() => ({ projects: [] }))
@@ -3294,12 +4070,13 @@
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
               <input type="checkbox" id="draftDupOnly" /> ${icon("search", 14)} একই পরিবার যাচাই
             </label>
-            ${canAddDraft ? `<button class="btn btn-primary btn-sm" id="addDraftBtn">+ নতুন গ্রহীতা</button>` : ""}
+            <button class="btn btn-outline btn-sm" id="draftPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+            ${canAddDraft ? `<button class="btn btn-primary btn-sm" id="addDraftBtn">${isVolRole ? "+ গ্রহীতা সাজেস্ট করুন (খসড়া)" : "+ নতুন গ্রহীতা"}</button>` : ""}
             ${canConfirm ? `<button class="btn btn-primary btn-sm" id="confirmSelectedBtn" style="background:var(--primary-dark);">${icon("check", 14)} নিশ্চিত করে চূড়ান্ত তালিকায় পাঠান</button>` : ""}
           </div>
         </div>
         <div class="grid-2" style="margin-bottom:12px;">
-          <input id="draftSearch" type="search" placeholder="নাম, অভিভাবক বা বিষয় খুঁজুন..." />
+          <input id="draftSearch" type="search" placeholder="নাম, অভিভাবক, বিষয় বা সুপারিশকারী খুঁজুন..." />
           <select id="draftStatusF">
             <option value="">সব স্ট্যাটাস</option>
             <option value="খসড়া (Draft)">খসড়া (Draft)</option>
@@ -3314,8 +4091,8 @@
             <thead>
               <tr>
                 ${canConfirm ? `<th>${icon("check", 14)}</th>` : ""}
-                <th>ক্রমিক</th><th>স্ট্যাটাস</th><th>নাম ও অভিভাবক</th><th>পাড়া</th><th>ক্যাটাগরি</th><th>প্রস্তাবিত বিষয়</th>
-                ${canConfirm ? "<th>অ্যাকশন</th>" : ""}
+                <th>ক্রমিক</th><th>স্ট্যাটাস</th><th>নাম ও অভিভাবক</th><th>পাড়া ও ক্যাটাগরি</th><th>প্রস্তাবিত বিষয়</th><th>সুপারিশকারী / এন্ট্রিকারী</th>
+                ${showActionCol ? "<th>অ্যাকশন</th>" : ""}
               </tr>
             </thead>
             <tbody id="draftsTbody"></tbody>
@@ -3328,6 +4105,7 @@
       const paEl = el.querySelector("#draftParaF");
       const caEl = el.querySelector("#draftCatF");
       const dupEl = el.querySelector("#draftDupOnly");
+      let currentFilteredDrafts = state.cache.drafts.slice();
 
       function drawDrafts() {
         const q = (searchEl.value || "").toLowerCase();
@@ -3341,15 +4119,24 @@
           if (st && d.status !== st) return false;
           if (pa && d.para !== pa) return false;
           if (ca && d.category !== ca) return false;
-          if (q && !(d.name + " " + d.fatherName + " " + d.proposedSubject + " " + d.para).toLowerCase().includes(q)) return false;
+          if (q && !(d.name + " " + d.fatherName + " " + d.proposedSubject + " " + d.para + " " + (d.suggestedByName || d.suggestedBy || "") + " " + (d.suggestedById || "")).toLowerCase().includes(q)) return false;
           return true;
         });
+        currentFilteredDrafts = filtered;
 
         tbody.innerHTML = filtered.map(d => {
-          const isConf = d.status === "নিশ্চিত (Confirmed)";
+          const isConf = d.status === "নিশ্চিত (Confirmed)" || String(d.status || "").toLowerCase() === "final";
           const badgeCls = isConf ? "badge-green" : (d.status === "অপেক্ষমাণ (Pending)" ? "badge-warn" : "badge-red");
+          const isOwn = isOwnDraftRow(d);
+          const allowEditRow = canEditDraftRow(d);
+          const suggName = d.suggestedByName || d.suggestedBy || "";
+          const suggMob = d.suggestedByMobile || "";
+          const suggTel = cleanMobileForTel(suggMob);
+          const suggWa = formatBdWhatsappUrl(suggMob);
+          const rowCls = [d._isDup ? "dup-row" : "", (isVolRole && isOwn) ? "own-draft-row" : ""].filter(Boolean).join(" ");
+
           return `
-            <tr class="${d._isDup ? "dup-row" : ""}">
+            <tr class="${rowCls}">
               ${canConfirm ? `<td>${!isConf ? `<input type="checkbox" class="draftCheck" value="${d.rowIndex}" ${state.cache.selectedDraftRows.includes(d.rowIndex) ? "checked" : ""} />` : icon("lock", 14)}</td>` : ""}
               <td><strong>#${d.serial}</strong></td>
               <td><span class="badge ${badgeCls}">${esc(d.status)}</span></td>
@@ -3357,10 +4144,23 @@
                 <strong>${esc(d.name)}</strong> ${d._isDup ? `<span class="badge badge-warn">${icon("alert", 12)} একই পরিবার</span>` : ""}
                 <br><small style="color:var(--text-muted)">${esc(d.fatherName)}</small>
               </td>
-              <td>${esc(d.para)}</td>
-              <td>${esc(d.category)}</td>
+              <td><strong>${esc(d.para || "-")}</strong><br><small style="color:var(--text-muted)">${esc(d.category || "-")}</small></td>
               <td>${esc(d.proposedSubject || "-")}</td>
-              ${canConfirm ? `<td>${!isConf ? `<button class="btn btn-outline btn-sm" onclick="openDraftModal(${d.rowIndex})">এডিট</button>` : "-"}</td>` : ""}
+              <td>
+                ${suggName ? `
+                  <div style="display:flex; flex-direction:column; gap:4px;">
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <span class="badge badge-warn" style="font-size:11px;">${esc(suggName)}</span>
+                      ${isOwn ? `<span class="badge badge-green own-entry-tag" style="font-size:10.5px;">আপনার এন্ট্রি</span>` : ""}
+                    </div>
+                    ${suggMob ? `
+                      <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+                        ${suggTel ? `<a class="btn btn-outline btn-sm draft-call-btn" style="padding:2px 7px;font-size:11px;" href="tel:${esc(suggTel)}" title="কল করুন: ${esc(suggMob)}">${icon("phone", 11)} কল</a>` : ""}
+                        ${suggWa && suggWa !== "#" ? `<a class="btn btn-wa btn-sm draft-wa-btn" style="padding:2px 7px;font-size:11px;" href="${esc(suggWa)}" target="_blank" rel="noopener noreferrer" title="হোয়াটসঅ্যাপ">${icon("messageSquare", 11)} WhatsApp</a>` : ""}
+                      </div>` : ""}
+                  </div>` : `<small style="color:var(--text-muted)">-</small>`}
+              </td>
+              ${showActionCol ? `<td>${allowEditRow ? `<button type="button" class="btn btn-outline btn-sm draft-edit-btn" onclick="openDraftModal(${d.rowIndex})">এডিট</button>` : "-"}</td>` : ""}
             </tr>`;
         }).join("");
 
@@ -3376,6 +4176,47 @@
       drawDrafts();
       [searchEl, stEl, paEl, caEl, dupEl].forEach(inp => inp.addEventListener("input", drawDrafts));
       if (canAddDraft) el.querySelector("#addDraftBtn").addEventListener("click", () => openDraftModal(null));
+
+      el.querySelector("#draftPdfBtn").addEventListener("click", function() {
+        if (!currentFilteredDrafts.length) return showToast("ডাউনলোড করার মতো কোনো খসড়া গ্রহীতা নেই", true);
+        const drCnt = currentFilteredDrafts.filter(d => d.status === "খসড়া (Draft)").length;
+        const penCnt = currentFilteredDrafts.filter(d => d.status === "অপেক্ষমাণ (Pending)").length;
+        const confCnt = currentFilteredDrafts.filter(d => d.status === "নিশ্চিত (Confirmed)").length;
+        const filterTxt = [stEl.value || "সব স্ট্যাটাস", paEl.value || "সব পাড়া", caEl.value || "সব ক্যাটাগরি"].join(" • ");
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — খসড়া ও প্রস্তাবিত গ্রহীতা তালিকা",
+          filterText: filterTxt,
+          kpis: [
+            { label: "মোট প্রদর্শিত", valueHtml: `${toBnDigits(currentFilteredDrafts.length)} জন`, color: "#0f172a" },
+            { label: "খসড়া (Draft)", valueHtml: `${toBnDigits(drCnt)} জন`, color: "#E62429", bg: "rgba(254,242,242,0.88)" },
+            { label: "অপেক্ষমাণ (Pending)", valueHtml: `${toBnDigits(penCnt)} জন`, color: "#a15c00", bg: "rgba(255,246,229,0.88)" },
+            { label: "নিশ্চিত (Confirmed)", valueHtml: `${toBnDigits(confCnt)} জন`, color: "#037053", bg: "rgba(236,253,245,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:8%;text-align:center;">ক্রমিক</th>
+                <th style="width:15%;text-align:center;">স্ট্যাটাস</th>
+                <th style="width:27%;text-align:left;">প্রাপক ও অভিভাবক</th>
+                <th style="width:15%;text-align:left;">পাড়া</th>
+                <th style="width:14%;text-align:left;">ক্যাটাগরি</th>
+                <th style="width:21%;text-align:left;">প্রস্তাবিত বিষয় / প্রস্তাবক</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFilteredDrafts.map((d, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700;">#${toBnDigits(d.serial || (idx + 1))}</td>
+              <td style="text-align:center;">${esc(d.status || "-")}</td>
+              <td><strong>${esc(d.name)}</strong>${d.fatherName ? `<br><span style="font-size:9px;color:#64748b;">${esc(d.fatherName)}</span>` : ""}</td>
+              <td>${esc(d.para || "-")}</td>
+              <td>${esc(d.category || "-")}</td>
+              <td>${esc(d.proposedSubject || "-")}${(d.suggestedByName || d.suggestedBy) ? `<br><span style="font-size:9px;color:#64748b;">সুপারিশকারী: ${esc(d.suggestedByName || d.suggestedBy)}</span>` : ""}</td>
+            </tr>`),
+          filename: "Banshhata_Distribution_Drafts_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
 
       if (canConfirm) {
         el.querySelector("#confirmSelectedBtn").addEventListener("click", () => {
@@ -3434,17 +4275,25 @@
       const isEdit = !!ex;
       const paraList = state.meta.lists.para || [];
       const catList = state.meta.lists.beneficiaryCategories || [];
-      const isPrivileged = ["Owner", "Admin"].includes(state.session.user.role);
+      const role = state.session.user.role;
+      const isPrivileged = ["Owner", "Admin"].includes(role);
+      const isVolRole = (role === "Volunteer");
 
-      openModal(isEdit ? "খসড়া তথ্য আপডেট (#" + ex.serial + ")" : "নতুন গ্রহীতা (খসড়া)", `
+      openModal(isEdit ? "খসড়া তথ্য আপডেট (#" + ex.serial + ")" : (isVolRole ? "নতুন গ্রহীতা সাজেস্ট করুন (খসড়া)" : "নতুন গ্রহীতা (খসড়া)"), `
+        ${isVolRole ? `
+          <div style="padding:10px 12px; border-radius:10px; background:var(--warn-bg); color:var(--warn-fg); border:1px solid currentColor; margin-bottom:12px; font-size:12.5px;">
+            ${icon("alert", 14)} আপনার প্রস্তাবিত তথ্য <strong>খসড়া (Draft)</strong> তালিকায় যুক্ত হবে; অ্যাডমিন/ওনার যাচাই করে চূড়ান্ত করবেন।
+          </div>` : ""}
         <form id="draftForm">
           <div class="grid-2">
             <div class="form-group"><label>প্রাপকের নাম *</label><input name="name" value="${esc(ex?.name || "")}" required /></div>
             <div class="form-group"><label>স্ট্যাটাস</label>
-              <select name="status">
-                <option value="খসড়া (Draft)" ${(ex?.status || "খসড়া (Draft)") === "খসড়া (Draft)" ? "selected" : ""}>খসড়া (Draft)</option>
-                <option value="অপেক্ষমাণ (Pending)" ${ex?.status === "অপেক্ষমাণ (Pending)" ? "selected" : ""}>অপেক্ষমাণ (Pending)</option>
-              </select>
+              ${isVolRole
+                ? `<input value="খসড়া (Draft)" readonly /><input type="hidden" name="status" value="খসড়া (Draft)" />`
+                : `<select name="status">
+                    <option value="খসড়া (Draft)" ${(ex?.status || "খসড়া (Draft)") === "খসড়া (Draft)" ? "selected" : ""}>খসড়া (Draft)</option>
+                    <option value="অপেক্ষমাণ (Pending)" ${ex?.status === "অপেক্ষমাণ (Pending)" ? "selected" : ""}>অপেক্ষমাণ (Pending)</option>
+                  </select>`}
             </div>
             ${isEdit ? `
               <div class="form-group"><label>পিতা / স্বামীর নাম</label><input name="fatherName" value="${esc(ex.fatherName)}" /></div>
@@ -3467,14 +4316,14 @@
             <div class="form-group"><label>রেফারেন্স সদস্য</label>
               <select name="refMemberId">${memberOptionsHtml(ex?.refMemberId || "", true)}</select>
             </div>
-            <div class="form-group"><label>প্রস্তাবিত বিতরণের বিষয়</label>
+            <div class="form-group"><label>প্রস্তাবিত বিতরণের বিষয় / প্রজেক্ট</label>
               <input name="proposedSubject" list="projNamesDatalist" value="${esc(ex?.proposedSubject || "")}" placeholder="যেমন: শীতবস্ত্র ২০২৭" />
               <datalist id="projNamesDatalist">${(state.cache.projects || []).filter(p => p.status !== "Completed").map(p => `<option value="${esc(p.projectName)}"></option>`).join("")}</datalist>
             </div>
             <div class="form-group"><label>যোগাযোগ নম্বর (Private)</label><input name="phone" value="${esc(ex?.phone || "")}" placeholder="01XXXXXXXXX" /></div>
           </div>
-          ${isPrivileged ? `<div class="form-group"><label>অভ্যন্তরীণ মন্তব্য (Private)</label><input name="note" value="${esc(ex?.note || "")}" /></div>` : ""}
-          <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : "খসড়ায় যোগ করুন"}</button>
+          ${(isPrivileged || isVolRole) ? `<div class="form-group"><label>${isVolRole ? "নোট / পর্যবেক্ষণ (ঐচ্ছিক)" : "অভ্যন্তরীণ মন্তব্য (Private)"}</label><input name="note" value="${esc(ex?.note || "")}" placeholder="মাঠপর্যায়ের প্রয়োজনীয় তথ্য লিখুন" /></div>` : ""}
+          <button class="btn btn-primary btn-block" type="submit">${isEdit ? "আপডেট করুন" : (isVolRole ? "খসড়া প্রস্তাব পাঠান" : "খসড়ায় যোগ করুন")}</button>
         </form>`);
 
       const syncDrCustom = (selId, manId) => {
@@ -3526,10 +4375,10 @@
         <div class="card">
           <div class="card-head">
             <h3>বিতরণ প্রজেক্ট ও পরিকল্পনা (<span id="projCountSpan">${state.cache.projects.length}</span>)</h3>
-            ${canEdit ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" id="sendPushBtn">${icon("bell", 15)} পুশ নোটিফিকেশন</button>
-              <button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>
-            </div>` : ""}
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="projPdfBtn" type="button">${icon("fileDown", 15)} PDF ডাউনলোড</button>
+              ${canEdit ? `<button class="btn btn-primary btn-sm" id="addProjBtn">+ নতুন প্রজেক্ট</button>` : ""}
+            </div>
           </div>
           <div class="sub-tabs" id="projFilterPills" style="border-bottom:none; margin-bottom:10px; padding-bottom:0;">
             <button class="sub-tab ${state.projFilter === "ALL" ? "active" : ""}" data-f="ALL">সকল (${state.cache.projects.length})</button>
@@ -3542,9 +4391,11 @@
 
       const grid = el.querySelector("#projectsGrid");
       const countSpan = el.querySelector("#projCountSpan");
+      let currentFilteredProjects = state.cache.projects.slice();
 
       function drawProjects() {
         const list = state.cache.projects.filter(p => state.projFilter === "ALL" || p.status === state.projFilter);
+        currentFilteredProjects = list;
         countSpan.textContent = list.length;
         if (!list.length) {
           grid.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--text-muted); padding:28px;">এই ফিল্টারে কোনো প্রজেক্ট পাওয়া যায়নি।</div>`;
@@ -3623,30 +4474,80 @@
       });
       if (canEdit) {
         el.querySelector("#addProjBtn").addEventListener("click", () => openProjectModal(null));
-        el.querySelector("#sendPushBtn").addEventListener("click", () => openPushNotificationModal(null));
       }
+
+      el.querySelector("#projPdfBtn").addEventListener("click", function() {
+        if (!currentFilteredProjects.length) return showToast("ডাউনলোড করার মতো কোনো প্রজেক্ট নেই", true);
+        const fLbl = state.projFilter === "ALL" ? "সকল প্রজেক্ট" : state.projFilter;
+        const actCnt = currentFilteredProjects.filter(p => p.status === "Active").length;
+        const drCnt = currentFilteredProjects.filter(p => p.status === "Draft").length;
+        const compCnt = currentFilteredProjects.filter(p => p.status === "Completed").length;
+
+        exportAdminA4Pdf({
+          button: this,
+          title: "বাঁশহাটা ফাউন্ডেশন — প্রজেক্ট ও পরিকল্পনা তালিকা",
+          filterText: fLbl,
+          kpis: [
+            { label: "মোট প্রদর্শিত", valueHtml: `${toBnDigits(currentFilteredProjects.length)} টি`, color: "#0f172a" },
+            { label: "চলমান (Active)", valueHtml: `${toBnDigits(actCnt)} টি`, color: "#a15c00", bg: "rgba(255,246,229,0.88)" },
+            { label: "খসড়া (Draft)", valueHtml: `${toBnDigits(drCnt)} টি`, color: "#E62429", bg: "rgba(254,242,242,0.88)" },
+            { label: "সম্পন্ন (Completed)", valueHtml: `${toBnDigits(compCnt)} টি`, color: "#037053", bg: "rgba(236,253,245,0.88)" }
+          ],
+          theadHtml: `
+            <thead>
+              <tr>
+                <th style="width:7%;text-align:center;">ক্রমিক</th>
+                <th style="width:14%;text-align:center;">আইডি</th>
+                <th style="width:27%;text-align:left;">প্রজেক্ট ও পরিকল্পনা</th>
+                <th style="width:12%;text-align:center;">লক্ষ্য তারিখ</th>
+                <th style="width:13%;text-align:right;">বাজেট</th>
+                <th style="width:14%;text-align:center;">গ্রহীতা</th>
+                <th style="width:13%;text-align:center;">স্ট্যাটাস</th>
+              </tr>
+            </thead>`,
+          rowHtmls: currentFilteredProjects.map((p, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700;">${toBnDigits(idx + 1)}</td>
+              <td style="text-align:center;font-weight:700;white-space:nowrap;">${esc(p.projectId)}</td>
+              <td><strong>${esc(p.projectName)}</strong>${p.planDetails ? `<br><span style="font-size:9px;color:#64748b;">${esc(p.planDetails)}</span>` : ""}</td>
+              <td style="text-align:center;white-space:nowrap;">${esc(p.targetDate || "-")}</td>
+              <td style="text-align:right;white-space:nowrap;">${esc(fmtMoney(p.estimatedBudget))}</td>
+              <td style="text-align:center;">খসড়া: ${toBnDigits(p.draftCount || 0)}<br>চূড়ান্ত: ${toBnDigits(p.finalCount || 0)}</td>
+              <td style="text-align:center;font-weight:700;">${esc(p.status || "Draft")}</td>
+            </tr>`),
+          filename: "Banshhata_Projects_" + new Date().toISOString().slice(0, 10) + ".pdf"
+        });
+      });
     }
 
     window.openPushNotificationModal = (pid) => {
       const p = pid ? (state.cache.projects || []).find(x => x.projectId === pid) : null;
+      const baseUrl = getBaseSiteUrl();
       const defTitle = p ? `চলমান উদ্যোগ: ${p.projectName}` : "";
       const defBody = p ? (p.planDetails || "আমাদের চলমান মানবিক উদ্যোগে অনুদান দিয়ে সহযোগিতা করুন।") : "";
-      openModal("অ্যাপ পুশ নোটিফিকেশন পাঠান", `
+      const defUrl = p ? `${baseUrl}/p/donation.html` : "";
+      const phUrl = `${baseUrl}/p/donation.html`;
+      openModal(p ? "প্রজেক্ট পুশ নোটিফিকেশন পাঠান" : "অ্যাপ পুশ নোটিফিকেশন পাঠান", `
         <form id="pushNotifForm">
-          <div class="form-group"><label>শিরোনাম (Title) *</label><input name="title" value="${esc(defTitle)}" placeholder="যেমন: চলমান উদ্যোগ: শীতবস্ত্র বিতরণ" required /></div>
+          <div class="form-group"><label>শিরোনাম (Title) *</label><input name="title" value="${esc(defTitle)}" placeholder="যেমন: জরুরি ঘোষণা / চলমান উদ্যোগ" required /></div>
           <div class="form-group"><label>বার্তা (Message Body) *</label><textarea name="body" placeholder="অ্যাপ ব্যবহারকারীদের জন্য সংক্ষিপ্ত বার্তা লিখুন..." required>${esc(defBody)}</textarea></div>
-          <div class="form-group"><label>লিংক URL (ঐচ্ছিক)</label><input name="url" value="/p/donation.html" placeholder="/p/donation.html" /></div>
+          <div class="form-group">
+            <label>পূর্ণ ওয়েবসাইট লিংক URL (ঐচ্ছিক)</label>
+            <input name="url" id="pushUrlInput" value="${esc(defUrl)}" placeholder="${esc(phUrl)}" />
+            <small style="color:var(--text-muted); display:block; margin-top:4px;">পূর্ণ লিংক দিন (যেমন: ${esc(phUrl)}) — কেবল <code>/p/...</code> লিখলে স্বয়ংক্রিয়ভাবে পূর্ণ URL যোগ হবে।</small>
+          </div>
           <button class="btn btn-primary btn-block" type="submit">${icon("rocket", 16)} পুশ নোটিফিকেশন পাঠান</button>
         </form>`);
       $("pushNotifForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
+        const normalizedUrl = normalizeFullUrl(fd.url);
         try {
           const res = await apiPost({
             action: "send_push_notification",
             title: fd.title,
             body: fd.body,
-            url: fd.url
+            url: normalizedUrl
           });
           showToast(res.message || "পুশ নোটিফিকেশন পাঠানো হয়েছে!");
           closeModal();
@@ -3936,14 +4837,14 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>আইডি</th><th>নাম</th><th>রোল</th><th>সদস্য</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+              <thead><tr><th>আইডি</th><th>নাম</th><th>রোল</th><th>সদস্য / স্বেচ্ছাসেবক</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
               <tbody>
                 ${state.cache.users.map(u => `
                   <tr>
                     <td><strong>${esc(u.userId)}</strong></td>
-                    <td>${esc(u.fullName)}</td>
+                    <td>${esc(u.fullName)}${u.mobile ? `<br><small style="color:var(--text-muted)">${icon("phone", 12)} ${esc(u.mobile)}</small>` : ""}</td>
                     <td><span class="badge badge-warn">${esc(u.role)}</span></td>
-                    <td>${esc(u.memberId || "-")}</td>
+                    <td>${esc(u.memberId || "-")}${u.volunteerId ? `<br><small style="color:var(--primary);font-weight:700;">${esc(u.volunteerId)}</small>` : ""}</td>
                     <td><span class="badge ${u.status === "Active" ? "badge-green" : "badge-red"}">${esc(u.status)}</span></td>
                     <td>
                       <button class="btn btn-outline btn-sm" onclick="openUserModal('${esc(u.userId)}')">এডিট</button>
@@ -3968,10 +4869,12 @@
             <option value="Owner" ${defRole === "Owner" ? "selected" : ""}>Owner</option>
             <option value="Admin" ${defRole === "Admin" ? "selected" : ""}>Admin</option>
             <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — লেনদেন ও দাতা)</option>
+            <option value="Volunteer" ${defRole === "Volunteer" ? "selected" : ""}>Volunteer (স্বেচ্ছাসেবক — খসড়া প্রস্তাব ও নিজ প্রোফাইল)</option>
             <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
             <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`
         : `
             <option value="Cashier" ${defRole === "Cashier" ? "selected" : ""}>Cashier (ক্যাশিয়ার — লেনদেন ও দাতা)</option>
+            <option value="Volunteer" ${defRole === "Volunteer" ? "selected" : ""}>Volunteer (স্বেচ্ছাসেবক — খসড়া প্রস্তাব ও নিজ প্রোফাইল)</option>
             <option value="Viewer" ${defRole === "Viewer" ? "selected" : ""}>Viewer (ভিউয়ার — শুধু দেখার জন্য)</option>
             <option value="User" ${defRole === "User" ? "selected" : ""}>User</option>`;
 
@@ -3987,6 +4890,12 @@
             <div class="form-group"><label>পুরো নাম *</label><input name="fullName" id="userFullNameInput" value="${esc(existing?.fullName || "")}" required /></div>
             <div class="form-group"><label>রোল</label>
               <select name="role">${roleOptionsHtml}</select>
+            </div>
+            <div class="form-group"><label>স্বেচ্ছাসেবক আইডি (VolunteerID, ঐচ্ছিক)</label>
+              <input name="volunteerId" value="${esc(existing?.volunteerId || "")}" placeholder="যেমন: VOL-001" />
+            </div>
+            <div class="form-group"><label>মোবাইল নম্বর (ঐচ্ছিক)</label>
+              <input name="mobile" value="${esc(existing?.mobile || "")}" placeholder="01XXXXXXXXX" />
             </div>
             <div class="form-group"><label>স্ট্যাটাস</label>
               <select name="status">
@@ -4378,37 +5287,46 @@
     /* 11. Full-Width Professional Profile & Security Page */
     function renderProfile(el) {
       const u = state.session.user;
+      const isVolRole = (u.role === "Volunteer");
       el.innerHTML = `
         <div class="profile-hero">
-          <label class="avatar-upload-wrap" for="photoFileInput" title="ছবি পরিবর্তন করতে ক্লিক করুন">
-            <div class="avatar avatar-lg" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
-            <div class="avatar-overlay">${icon("camera", 18)}<br>পরিবর্তন</div>
-          </label>
+          ${isVolRole
+            ? `<div class="avatar avatar-lg" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "V")[0])}</div>`
+            : `<label class="avatar-upload-wrap" for="photoFileInput" title="ছবি পরিবর্তন করতে ক্লিক করুন">
+                <div class="avatar avatar-lg" id="profileAvatarPreview">${u.photoUrl ? `<img src="${esc(u.photoUrl)}" alt="">` : esc((u.fullName || "U")[0])}</div>
+                <div class="avatar-overlay">${icon("camera", 18)}<br>পরিবর্তন</div>
+              </label>`}
           <div style="flex:1; min-width:200px;">
             <div style="font-size:22px; font-weight:700; line-height:1.2;">${esc(u.fullName)}</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
               <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("shield", 12)} ${esc(u.role)}</span>
               <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("idCard", 12)} ${esc(u.userId)}</span>
-              <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("members", 12)} সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>
+              ${u.volunteerId ? `<span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("volunteer", 12)} স্বেচ্ছাসেবক: ${esc(u.volunteerId)}</span>` : ""}
+              ${!isVolRole ? `<span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${icon("members", 12)} সদস্য: ${esc(u.memberId || "যুক্ত নেই")}</span>` : ""}
             </div>
           </div>
         </div>
 
         <div class="grid-2" style="align-items:start;">
           <div class="card">
-            <div class="card-head"><h3>${icon("user", 17)} প্রোফাইল ও ছবি আপডেট</h3></div>
-            <div class="form-group">
-              <label>ডিভাইস থেকে ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
-              <div style="display:flex; gap:8px; align-items:center;">
-                <input id="photoFileInput" type="file" accept="image/*" />
-                <button class="btn btn-primary btn-sm" id="uploadPhotoBtn" type="button">আপলোড</button>
-              </div>
-            </div>
+            <div class="card-head"><h3>${icon("user", 17)} ${isVolRole ? "নিজস্ব প্রোফাইল ও মোবাইল নম্বর" : "প্রোফাইল ও ছবি আপডেট"}</h3></div>
+            ${!isVolRole ? `
+              <div class="form-group">
+                <label>ডিভাইস থেকে ছবি আপলোড (সর্বোচ্চ ৪০০ কেবি)</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input id="photoFileInput" type="file" accept="image/*" />
+                  <button class="btn btn-primary btn-sm" id="uploadPhotoBtn" type="button">আপলোড</button>
+                </div>
+              </div>` : ""}
             <form id="profileInfoForm">
-              <div class="form-group"><label>পুরো নাম *</label><input name="fullName" value="${esc(u.fullName)}" required /></div>
-              <div class="form-group"><label>সদস্য আইডি</label><select name="memberId">${memberOptionsHtml(u.memberId || "", true)}</select></div>
-              <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
-              <button class="btn btn-primary btn-block" type="submit">প্রোফাইল তথ্য সংরক্ষণ করুন</button>
+              <div class="form-group"><label>পুরো নাম ${isVolRole ? "" : "*"}</label><input name="fullName" value="${esc(u.fullName)}" ${isVolRole ? "readonly" : "required"} /></div>
+              <div class="form-group"><label>মোবাইল নম্বর (Phone)</label><input name="mobile" value="${esc(u.mobile || "")}" placeholder="01XXXXXXXXX" ${isVolRole ? "required" : ""} /></div>
+              ${isVolRole && u.volunteerId ? `<div class="form-group"><label>লিংককৃত স্বেচ্ছাসেবক আইডি</label><input value="${esc(u.volunteerId)}" readonly /></div>` : ""}
+              ${!isVolRole ? `
+                <div class="form-group"><label>সদস্য আইডি</label><select name="memberId">${memberOptionsHtml(u.memberId || "", true)}</select></div>
+                <div class="form-group"><label>ছবির ডাইরেক্ট URL (ঐচ্ছিক)</label><input name="photoUrl" id="profilePhotoUrlInput" value="${esc(u.photoUrl || "")}" placeholder="https://..." /></div>
+              ` : ""}
+              <button class="btn btn-primary btn-block" type="submit">${isVolRole ? "মোবাইল নম্বর সংরক্ষণ করুন" : "প্রোফাইল তথ্য সংরক্ষণ করুন"}</button>
             </form>
           </div>
 
@@ -4455,50 +5373,50 @@
       const photoUrlInp = el.querySelector("#profilePhotoUrlInput");
       const avatarPrev = el.querySelector("#profileAvatarPreview");
 
-      photoBtn.addEventListener("click", () => {
-        const file = photoFile.files[0];
-        if (!file) return showToast("আগে একটি ছবি নির্বাচন করুন", true);
-        if (file.size > 400 * 1024) return showToast("ছবির সাইজ ৪০০ কেবি-এর কম হতে হবে", true);
-        const reader = new FileReader();
-        reader.onload = async () => {
-          try {
-            const base64 = String(reader.result).split(",")[1];
-            photoBtn.disabled = true;
-            const res = await apiPost({
-              action: "upload_profile_photo",
-              fileName: file.name,
-              mimeType: file.type || "image/jpeg",
-              base64Data: base64
-            });
-            state.session.user.photoUrl = res.photoUrl;
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
-            photoUrlInp.value = res.photoUrl;
-            avatarPrev.innerHTML = `<img src="${esc(res.photoUrl)}" alt="">`;
-            updateTopbarUser();
-            showToast("প্রোফাইল ছবি আপলোড হয়েছে!");
-          } catch (err) {
-            showToast(err.message, true);
-          } finally {
-            photoBtn.disabled = false;
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+      if (photoBtn && photoFile) {
+        photoBtn.addEventListener("click", () => {
+          const file = photoFile.files[0];
+          if (!file) return showToast("আগে একটি ছবি নির্বাচন করুন", true);
+          if (file.size > 400 * 1024) return showToast("ছবির সাইজ ৪০০ কেবি-এর কম হতে হবে", true);
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const base64 = String(reader.result).split(",")[1];
+              photoBtn.disabled = true;
+              const res = await apiPost({
+                action: "upload_profile_photo",
+                fileName: file.name,
+                mimeType: file.type || "image/jpeg",
+                base64Data: base64
+              });
+              state.session.user.photoUrl = res.photoUrl;
+              sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
+              if (photoUrlInp) photoUrlInp.value = res.photoUrl;
+              if (avatarPrev) avatarPrev.innerHTML = `<img src="${esc(res.photoUrl)}" alt="">`;
+              updateTopbarUser();
+              showToast("প্রোফাইল ছবি আপলোড হয়েছে!");
+            } catch (err) {
+              showToast(err.message, true);
+            } finally {
+              photoBtn.disabled = false;
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
 
       el.querySelector("#profileInfoForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
         try {
-          const res = await apiPost({
-            action: "update_own_credentials",
-            fullName: fd.fullName,
-            memberId: fd.memberId,
-            photoUrl: fd.photoUrl
-          });
+          const payload = isVolRole
+            ? { action: "update_own_credentials", mobile: (fd.mobile || "").trim() }
+            : { action: "update_own_credentials", fullName: fd.fullName, mobile: (fd.mobile || "").trim(), memberId: fd.memberId, photoUrl: fd.photoUrl };
+          const res = await apiPost(payload);
           state.session.user = res.user;
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
           updateTopbarUser();
-          showToast("প্রোফাইল তথ্য আপডেট হয়েছে");
+          showToast(res.message || "প্রোফাইল তথ্য আপডেট হয়েছে");
           loadTab("profile");
         } catch (err) { showToast(err.message, true); }
       });
